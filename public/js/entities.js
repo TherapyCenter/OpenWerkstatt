@@ -139,7 +139,7 @@
       { f: 'KRAFTSTOFF', l: 'Kraftstoff', w: 80, hidden: true },
       { f: 'MOTORCODE', l: 'Motorcode', w: 80, hidden: true },
     ],
-    search: [{ f: 'KENNZEICHEN', l: 'Kennzeichen' }, { f: 'FZIDENTNR', l: 'Fz.-Ident.-Nr.' }, { f: 'MARKE', l: 'Marke' }, { f: 'MODELL', l: 'Modell' }, { f: 'HALTER', l: 'Halter' }, { f: 'FRZNUMMER', l: 'Fz.-Nr.' }, { f: 'SCHLUESSNR1', l: 'HSN' }],
+    search: [{ f: 'KENNZEICHEN', l: 'Kennzeichen' }, { f: 'FZIDENTNR', l: 'Fz.-Ident.-Nr.' }, { f: 'MARKE', l: 'Marke' }, { f: 'MODELL', l: 'Modell' }, { f: 'HALTER', l: 'Halter' }, { f: 'FRZNUMMER', l: 'Fz.-Nr.' }, { f: 'SCHLUESSNR1', l: 'HSN' }, { f: 'SCHLUESSNR2', l: 'TSN' }],
     letter: 'MODELL', sort: 'KENNZEICHEN',
     form: [
       { tab: 'Fahrzeugdaten', groups: [

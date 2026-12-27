@@ -156,7 +156,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18
     <div class="kicker">Invoicing &amp; POS for auto repair shops · uso, configuración, funcionamiento</div>
     <h1>Manual de OpenWerkstatt</h1>
     <p>Todo lo que necesita saber sobre la instalación y configuración de OpenWerkstatt, el trabajo diario, el envío de correos, las actualizaciones y las copias de seguridad.</p>
-    <div class="meta"><span>Versión <b>3.0.1</b></span><span>Fecha <b>diciembre de 2026</b></span><span>Windows · macOS · Linux · Tableta</span><span><a href="handbuch.html" hreflang="de">Deutsch</a> · <a href="handbook-en.html" hreflang="en">English</a></span></div>
+    <div class="meta"><span>Versión <b>3.1.0</b></span><span>Fecha <b>diciembre de 2026</b></span><span>Windows · macOS · Linux · Tableta</span><span><a href="handbuch.html" hreflang="de">Deutsch</a> · <a href="handbook-en.html" hreflang="en">English</a></span></div>
   </header>
 
   <nav class="toc" aria-label="Contenido">
@@ -207,7 +207,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18
 
       <h3>Windows 10 / 11 (64 bits)</h3>
       <ol class="steps">
-        <li><div><strong>Ejecute <code>OpenWerkstatt-Setup-3.0.1.exe</code>.</strong><span>Node.js va incluido en el instalador; no hace falta instalar nada más.</span></div></li>
+        <li><div><strong>Ejecute <code>OpenWerkstatt-Setup-3.1.0.exe</code>.</strong><span>Node.js va incluido en el instalador; no hace falta instalar nada más.</span></div></li>
         <li><div><strong>Elija el tipo de instalación.</strong><span><em>Para todos los usuarios</em> (predeterminado, requiere derechos de administrador) instala en <code>C:\Archivos de programa\OpenWerkstatt</code>. <em>Solo para mí</em> no requiere derechos de administrador e instala en el perfil de usuario.</span></div></li>
         <li><div><strong>Elija las opciones.</strong><span>Acceso directo en el escritorio y, para el modo red, la regla del cortafuegos (solo en la instalación para todos los usuarios).</span></div></li>
         <li><div><strong>Iniciar:</strong><span>menú Inicio <span class="path">OpenWerkstatt</span>. Se abren la ventana de consola y el navegador con <code>http://127.0.0.1:3700</code>.</span></div></li>
@@ -263,9 +263,9 @@ loginctl enable-linger "$USER"</code></pre></div>
       <h3>Contenedor (Docker / Podman)</h3>
       <p>Para servidores Linux, NAS, Raspberry Pi o Mac, OpenWerkstatt también funciona en un contenedor. La imagen incluye Node.js y funciona en x86_64 y ARM64. En la carpeta de OpenWerkstatt hay un <code>Dockerfile</code> y un <code>compose.yaml</code>.</p>
       <div class="codeblock"><pre><code># Podman (con Docker, sustituya podman por docker)
-podman build -t openwerkstatt:3.0.1 .
+podman build -t openwerkstatt:3.1.0 .
 podman run -d --name openwerkstatt --restart unless-stopped \
-  -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.1
+  -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.1.0
 
 # o con Compose
 docker compose up -d --build</code></pre></div>
@@ -358,6 +358,8 @@ docker compose up -d --build</code></pre></div>
       <div class="note warn"><strong>Copias en 7-Zip</strong><span>Las versiones recientes de KFZ-Faktura comprimen el archivo <code>.kfz</code> en formato 7-Zip. En ese caso descomprímalo con 7-Zip y suba <code>db\DB1.bak</code>.</span></div>
       <h3>CSV y DATANORM</h3>
       <p>El asistente de importación importa clientes, vehículos, artículos, mano de obra y proveedores desde archivos CSV. Las columnas se asignan a los campos de OpenWerkstatt y la asignación puede guardarse como plantilla. Los datos de artículos de mayoristas llegan mediante DATANORM 4/5.</p>
+      <h3>Buscar un tipo de vehículo (HSN, TSN, marca, modelo)</h3>
+      <p>La lupa junto a TSN y modelo en la ficha del vehículo, y junto a HSN/TSN en un documento, busca en los datos del KBA. Rellene uno o varios campos; basta con parte del nombre, p. ej. marca «VW» y modelo «Golf». Con doble clic se aplican HSN, TSN, marca y modelo, y en la ficha del vehículo también potencia, cilindrada y combustible. Se sustituye lo que hubiera en esos campos.</p>
       <h3 id="kba">Actualizar los datos de vehículos del KBA (HSN/TSN)</h3>
       <p>La búsqueda de vehículos completa marca, modelo, potencia, cilindrada y combustible a partir de los códigos alemanes. El Kraftfahrt-Bundesamt publica los datos en PDF varias veces al año. OpenWerkstatt no puede incluirlos, porque el KBA solo permite su distribución con su consentimiento. Por eso los importa usted:</p>
       <ol>
@@ -434,7 +436,7 @@ docker compose up -d --build</code></pre></div>
       <h2>Áreas y funciones</h2>
       <div class="modules">
         <div class="module"><h3>Datos maestros</h3><div class="where">Clientes · Vehículos · Artículos · Mano de obra · Proveedores · Neumáticos</div>
-          <ul><li>Clientes con vehículos, historial de documentos, archivos, condiciones, ajustes de factura electrónica y Leitweg-ID</li><li>Clientes extranjeros con factura neta</li><li>Vehículos con búsqueda KBA por HSN/TSN, vencimientos, titular, fotos</li><li>Artículos con grupos de precios y almacén, mano de obra con tarifas por hora</li><li>Almacenaje de neumáticos con resguardo</li></ul></div>
+          <ul><li>Clientes con vehículos, historial de documentos, archivos, condiciones, ajustes de factura electrónica y Leitweg-ID</li><li>Clientes extranjeros con factura neta</li><li>Vehículos con búsqueda KBA por HSN, TSN, marca y modelo, vencimientos, titular, fotos</li><li>Artículos con grupos de precios y almacén, mano de obra con tarifas por hora</li><li>Almacenaje de neumáticos con resguardo</li></ul></div>
         <div class="module"><h3>Ventas</h3><div class="where">Presupuestos · Órdenes · Albaranes · Facturas · Rectificativas</div>
           <ul><li>Líneas con artículos, mano de obra, textos, subtotales, recargos por piezas pequeñas y material de pintura, descuento, suplidos</li><li>Continuar (presupuesto → orden → factura), copiar, archivar</li><li>Facturas de anticipo, parciales y finales, factura agrupada</li><li>Factura rectificativa, abono, anulación</li><li>Impresión en lote, PDF, envío por correo</li><li>Cestas de catálogos de recambios (CSV/DATANORM)</li></ul></div>
         <div class="module"><h3>Caja</h3><div class="where">Ventas → Caja</div>
@@ -868,7 +870,7 @@ docker compose up -d --build</code></pre></div>
       </ol>
       <h3>Desplegar sin preguntas</h3>
       <p>Para scripts o distribución de software:</p>
-      <div class="codeblock"><pre><code>OpenWerkstatt-Setup-3.0.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></pre></div>
+      <div class="codeblock"><pre><code>OpenWerkstatt-Setup-3.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></pre></div>
       <div class="tablewrap"><table>
         <thead><tr><th>Opción</th><th>Efecto</th></tr></thead>
         <tbody>
@@ -1023,7 +1025,7 @@ npm run installer:windows   # crear el instalador de Windows</code></pre></div>
     </section>
   </main>
 
-  <footer>OpenWerkstatt 3.0.1 · © 2026 Doc · Código abierto bajo la GNU AGPL 3.0, todas las funciones gratuitas · Fuente de los documentos: Liberation Sans (SIL Open Font License) · Código QR: qrcode-generator (MIT)</footer>
+  <footer>OpenWerkstatt 3.1.0 · © 2026 Doc · Código abierto bajo la GNU AGPL 3.0, todas las funciones gratuitas · Fuente de los documentos: Liberation Sans (SIL Open Font License) · Código QR: qrcode-generator (MIT)</footer>
 </div>
 
 <script>

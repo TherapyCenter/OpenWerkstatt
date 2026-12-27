@@ -15,7 +15,7 @@ Handbook: **[English](docs/handbook-en.html)** · **[Español](docs/handbook-es.
 |---|---|---|
 | Windows | `OpenWerkstatt-Setup-<version>.exe` (Node.js included) | Start menu → *OpenWerkstatt* or *OpenWerkstatt (network)* |
 | Linux / macOS | Node.js 22.13 or later, then `./installer/unix/install.sh` | `openwerkstatt` (network: `openwerkstatt --netzwerk`) |
-| Container (Docker/Podman) | ready-made image `ghcr.io/therapycenter/openwerkstatt:3.0.1` or `podman build -t openwerkstatt:3.0.1 .` or `docker compose up -d --build` | `http://<computer>:3700` (data in the volume `/data`) |
+| Container (Docker/Podman) | ready-made image `ghcr.io/therapycenter/openwerkstatt:3.1.0` or `podman build -t openwerkstatt:3.1.0 .` or `docker compose up -d --build` | `http://<computer>:3700` (data in the volume `/data`) |
 | Umbrel | App Store → ⋯ → *Community App Stores* → `https://github.com/TherapyCenter/umbrel-app-store` → install OpenWerkstatt | `http://umbrel.local:3700` |
 | Without installation | Node.js 22.13 or later | `OpenWerkstatt starten.bat`, `./openwerkstatt.sh` or `node server/index.js --open` |
 
@@ -43,7 +43,7 @@ Technology: OpenWerkstatt reads the Firebird backup format (gbak, versions 5–1
 
 ## Features
 
-- **Master data:** customers (vehicles, document history, files, terms, e-invoice settings, Leitweg ID, foreign customers with net invoices), vehicles (KBA lookup via HSN/TSN, due dates, owner, tyre storage, history, photos/files), articles (price groups, stock, stock movements), labour items with hourly rates, suppliers, tyre storage with storage receipt.
+- **Master data:** customers (vehicles, document history, files, terms, e-invoice settings, Leitweg ID, foreign customers with net invoices), vehicles (KBA search by HSN, TSN, make and model, due dates, owner, tyre storage, history, photos/files), articles (price groups, stock, stock movements), labour items with hourly rates, suppliers, tyre storage with storage receipt.
 - **Office:** appointment planner, tasks, letters, **time tracking** (totals/time account, clocking, orders, absence, corrections, month-end closing, time sheet, public holidays per German federal state) and **time clock** (clock in/out, break, order – with staff number, attendance list).
 - **Purchasing:** incoming invoices (line items with stock booking and purchase price update, cash/bank payments, accounting entry, files), **reading incoming e-invoices** (XRechnung CII/UBL and ZUGFeRD PDF, the supplier is created automatically), stock levels (minimum stock, reserved, available), stock movement (quick entry with scanner), stocktaking (counting list, actual quantities, booking), visualising e-invoices.
 - **Sales:** quote/cost estimate, order/job card, delivery note, invoice, invoice correction/credit note/cancellation – line items with articles, labour items, texts, subtotals, small parts and paint material surcharges, discount, pass-through items, vehicle sale/purchase, **import from parts catalogues (cart CSV/DATANORM)**. Continue, copy, archive, **down payment, partial and final invoices**, **collective invoice**, batch print, PDF, **sending by email** (directly via SMTP or handed over to Thunderbird/the default mail program, so the mail ends up in the "Sent" folder).

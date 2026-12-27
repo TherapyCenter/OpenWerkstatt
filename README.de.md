@@ -13,7 +13,7 @@ Handbuch: **[Deutsch](docs/handbuch.html)** · **[English](docs/handbook-en.html
 |---|---|---|
 | Windows | `OpenWerkstatt-Setup-<Version>.exe` (Node.js ist enthalten) | Startmenü → *OpenWerkstatt* bzw. *OpenWerkstatt im Netzwerk* |
 | Linux / macOS | Node.js ab 22.13, dann `./installer/unix/install.sh` | `openwerkstatt` (Netzwerk: `openwerkstatt --netzwerk`) |
-| Container (Docker/Podman) | fertiges Image `ghcr.io/therapycenter/openwerkstatt:3.0.1` oder `podman build -t openwerkstatt:3.0.1 .` bzw. `docker compose up -d --build` | `http://<Rechner>:3700` (Daten im Volume `/data`) |
+| Container (Docker/Podman) | fertiges Image `ghcr.io/therapycenter/openwerkstatt:3.1.0` oder `podman build -t openwerkstatt:3.1.0 .` bzw. `docker compose up -d --build` | `http://<Rechner>:3700` (Daten im Volume `/data`) |
 | Umbrel | App Store → ⋯ → *Community App Stores* → `https://github.com/TherapyCenter/umbrel-app-store` → OpenWerkstatt installieren | `http://umbrel.local:3700` |
 | ohne Installation | Node.js ab 22.13 | `OpenWerkstatt starten.bat` bzw. `./openwerkstatt.sh` oder `node server/index.js --open` |
 
@@ -41,7 +41,7 @@ Technik: OpenWerkstatt liest das Firebird-Sicherungsformat (gbak, Version 5–10
 
 ## Funktionsumfang
 
-- **Stammdaten:** Kunden (Fahrzeuge, Vorgangshistorie, Dokumente, Konditionen, E-Rechnungs-Einstellungen, Leitweg-ID, Auslandskunden mit Netto-Rechnung), Fahrzeuge (KBA-Suche über HSN/TSN, Termine, Halter, Reifeneinlagerung, Historie, Fotos/Dokumente), Artikel (Preisgruppen, Lager, Lagerbewegungen), Arbeitswerte mit Stundenverrechnungssätzen, Lieferanten, Reifeneinlagerung mit Einlagerungsbeleg.
+- **Stammdaten:** Kunden (Fahrzeuge, Vorgangshistorie, Dokumente, Konditionen, E-Rechnungs-Einstellungen, Leitweg-ID, Auslandskunden mit Netto-Rechnung), Fahrzeuge (KBA-Suche über HSN, TSN, Marke und Modell, Termine, Halter, Reifeneinlagerung, Historie, Fotos/Dokumente), Artikel (Preisgruppen, Lager, Lagerbewegungen), Arbeitswerte mit Stundenverrechnungssätzen, Lieferanten, Reifeneinlagerung mit Einlagerungsbeleg.
 - **Büro:** Terminplaner, Aufgaben, Briefe, **Zeiterfassung** (Summen/Zeitkonto, Zeitstempelung, Aufträge, Abwesenheit, Korrekturen, Monatsabschluss, Stundenzettel, Feiertage je Bundesland) und **Stempeluhr** (Kommen/Gehen, Pause, Auftrag – mit Personalnummer, Anwesenheitsliste).
 - **Einkauf:** Eingangsrechnungen (Positionen mit Lagerbuchung und EK-Aktualisierung, Zahlungen bar/Bank, FIBU-Buchung, Dokumente), **Einlesen eingehender E-Rechnungen** (XRechnung CII/UBL und ZUGFeRD-PDF, Lieferant wird automatisch angelegt), Lagerbestände (Mindestbestand, reserviert, verfügbar), Lagerbewegung (Schnellerfassung mit Scanner), Inventur (Zählliste, Ist-Erfassung, Buchung), E-Rechnung visualisieren.
 - **Verkauf:** Angebot/Kostenvoranschlag, Auftrag/Arbeitskarte, Lieferschein, Rechnung, Rechnungskorrektur/Gutschrift/Storno – Positionen mit Artikeln, Arbeitswerten, Texten, Zwischensummen, KET, MTZ, Rabatt, durchlaufenden Posten, Fahrzeugverkauf/-ankauf, **Import aus Teilekatalogen (Warenkorb-CSV/DATANORM)**. Weiterführen, Kopieren, Archiv, **Anzahlungs-/Abschlags- und Schlussrechnung**, **Sammelrechnung**, Stapeldruck, PDF, **E-Mail-Versand** (direkt per SMTP oder Übergabe an Thunderbird/das Standard-Mailprogramm, damit die Mail im Ordner „Gesendet“ liegt).

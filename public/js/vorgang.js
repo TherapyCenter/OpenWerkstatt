@@ -397,7 +397,8 @@ class VorgangWindow {
         h('button', { class: 'btn icon', title: 'Fahrzeug bearbeiten / neu anlegen', onclick: () => this.fahrzeugBearbeiten() }, '🚗')),
       h('h5', null, 'Fahrzeugdaten'),
       row2('Kennzeichen:', this.inp('FAHRKENNZEICHEN', { upper: true }), 'FIN:', this.inp('FAHRIDENTNR', { upper: true })),
-      row2('HSN / TSN:', h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' } }, this.inp('FAHRHSN'), this.inp('FAHRTSN', { upper: true })), 'EZ:', this.inp('FAHREZ', { t: 'date' })),
+      row2('HSN / TSN:', h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '4px' } }, this.inp('FAHRHSN'), this.inp('FAHRTSN', { upper: true }),
+        h('button', { class: 'btn icon', title: 'Nach HSN, TSN, Marke oder Modell suchen', onclick: () => this.sucheKba() }, '🔍')), 'EZ:', this.inp('FAHREZ', { t: 'date' })),
       row2('Marke:', this.inp('FAHRMARKE'), 'HU:', h('div', { class: 'inline' }, hu,
         h('button', { class: 'btn sm', title: 'HU +2 Jahre', onclick: () => this.setK({ FAHRHU: addMonths(today(), 24).slice(0, 7) + '-01' }) }, '+2J'),
         h('button', { class: 'btn sm', title: 'HU +1 Jahr', onclick: () => this.setK({ FAHRHU: addMonths(today(), 12).slice(0, 7) + '-01' }) }, '+1J'))),
@@ -740,6 +741,10 @@ class VorgangWindow {
     else if (list.length > 1) { const f = await pickFahrzeug({ kunid: this.k.KUNID }); if (f) await this.uebernehmeFahrzeug(f.FAHR_ID, false); }
   }
   async waehleFahrzeug() { const f = await pickFahrzeug({ kunid: this.k.KUNID }); if (f) await this.uebernehmeFahrzeug(f.FAHR_ID, true); }
+  async sucheKba() {
+    const m = await pickKba({ hsn: this.k.FAHRHSN, tsn: this.k.FAHRTSN, marke: this.k.FAHRMARKE, modell: this.k.FAHRMODELL });
+    if (m) this.setK({ FAHRHSN: m.HSN, FAHRTSN: m.TSN, FAHRMARKE: m.MARKE, FAHRMODELL: m.MODELL });
+  }
   async fahrzeugNachNummer(nr) {
     if (!nr) return this.waehleFahrzeug();
     const r = await api('/api/list/fahrzeuge?' + qs({ q: nr, field: 'FRZNUMMER', limit: 5 }));

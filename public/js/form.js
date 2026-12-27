@@ -184,6 +184,24 @@ class Form {
       };
       F.SCHLUESSNR1.input.addEventListener('change', look);
       F.SCHLUESSNR2.input.addEventListener('change', look);
+      // search the KBA data by HSN, TSN, make or model; the chosen type replaces what is in the form
+      const suche = async () => {
+        const wert = k => F[k] && F[k].get();
+        const m = await pickKba({ hsn: wert('SCHLUESSNR1'), tsn: wert('SCHLUESSNR2'), marke: wert('MARKE'), modell: wert('MODELL') });
+        if (!m) return;
+        const neu = { SCHLUESSNR1: m.HSN, SCHLUESSNR2: m.TSN, MARKE: m.MARKE, MODELL: m.MODELL, KW: m.KW, PS: m.PS, HUBRAUM: m.HUBRAUM, KRAFTSTOFF: m.KRAFTSTOFF };
+        for (const [k, v] of Object.entries(neu)) {
+          if (!F[k]) continue;
+          if (v) F[k].set(v); else if (auto[k] != null && String(F[k].get()) === String(auto[k])) F[k].set(null); else continue;
+          auto[k] = F[k].get();
+        }
+        this.change();
+      };
+      for (const k of ['SCHLUESSNR2', 'MODELL']) {
+        if (!F[k]) continue;
+        const box = h('div', { class: 'inline' }); F[k].input.replaceWith(box); F[k].el = box;
+        box.append(F[k].input, h('button', { class: 'btn icon', type: 'button', title: 'Nach HSN, TSN, Marke oder Modell suchen', onclick: suche }, '🔍'));
+      }
     }
     if (F.KW && F.PS) F.KW.input.addEventListener('change', () => { if (!F.PS.get() && F.KW.get()) F.PS.set(Math.round(F.KW.get() * 1.35962)); });
   }
@@ -304,6 +322,41 @@ function pickRecord(entName, { title, params, newDefaults } = {}) {
   });
 }
 const pickKunde = () => pickRecord('kunden', { title: 'Kunde auswählen' });
+// Vehicle type from the KBA data
+function pickKba(start = {}) {
+  return new Promise(resolve => {
+    const felder = [['hsn', 'HSN', 70], ['tsn', 'TSN', 70], ['marke', 'Marke', 200], ['modell', 'Modell', 240]];
+    const inp = {}; let timer, lauf = 0;
+    const zeile = h('div', { class: 'form-row', style: { marginBottom: '8px', alignItems: 'flex-end' } }, felder.map(([k, l, w]) => {
+      inp[k] = h('input', { type: 'text', value: start[k] ?? '', autocomplete: 'off', style: { width: '100%' } });
+      inp[k].addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(suchen, 200); });
+      inp[k].addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(timer); suchen(); } });
+      return h('label', { class: 'fld', style: { width: w + 'px' } }, h('span', null, l), inp[k]);
+    }), h('button', { class: 'btn', type: 'button', onclick: () => { clearTimeout(timer); Object.values(inp).forEach(i => { i.value = ''; }); inp.marke.focus(); suchen(); } }, 'Leeren'));
+    const hinweis = h('div', { class: 'hint', style: { margin: '6px 0 0' } });
+    const g = miniGrid([{ f: 'HSN', l: 'HSN', w: 60 }, { f: 'TSN', l: 'TSN', w: 60 }, { f: 'MARKE', l: 'Marke', w: 190 }, { f: 'MODELL', l: 'Modell', w: 260 }, { f: 'KW', l: 'kW', w: 55, t: 'int' }, { f: 'PS', l: 'PS', w: 55, t: 'int' }, { f: 'HUBRAUM', l: 'Hubraum', w: 80, t: 'int' }, { f: 'KRAFTSTOFF', l: 'Kraftstoff', w: 150 }], [], { onOpen: r => w.close(r), empty: 'Kein Fahrzeugtyp gefunden.' });
+    const w = Win.open({ title: 'Fahrzeugtyp suchen (KBA)', width: 980, height: 560, flex: true, onClose: r => { clearTimeout(timer); resolve(r || null); } });
+    w.body.append(zeile, g.el, hinweis);
+    w.setButtons(['|',
+      { label: 'Übernehmen', icon: '✔', cls: 'primary', onClick: () => { const c = g.current(); if (c) w.close(c); } },
+      { label: 'Abbrechen', icon: '✖', onClick: () => w.close(null) }]);
+    w.el.append(w.foot);
+    async function suchen() {
+      const nr = ++lauf, q = {};
+      for (const [k] of felder) q[k] = inp[k].value.trim();
+      const leer = !Object.values(q).some(Boolean);
+      try {
+        const r = leer ? { rows: [] } : await api('/api/kba/suche?' + qs(q));
+        if (nr !== lauf) return; // a newer search is already running
+        g.set(r.rows);
+        hinweis.textContent = leer ? 'Bitte HSN, TSN, Marke oder Modell eingeben. Teile des Namens genügen.' : r.mehr ? 'Es gibt weitere Treffer. Bitte die Suche eingrenzen.' : '';
+        if (!r.rows.length && !leer && !(await api('/api/kba/stand')).typen && nr === lauf) hinweis.textContent = 'Es sind noch keine KBA-Daten vorhanden. Einlesen unter OpenWerkstatt → Datenimport.';
+      } catch (e) { if (nr === lauf) showError(e); }
+    }
+    suchen();
+    setTimeout(() => (start.marke || start.hsn ? inp.modell : inp.marke).focus(), 50);
+  });
+}
 async function pickFahrzeug({ kunid } = {}) {
   if (!kunid) return pickRecord('fahrzeuge', { title: 'Fahrzeug auswählen' });
   const list = await api(`/api/kunden/${kunid}/fahrzeuge`);

@@ -160,6 +160,7 @@ route('POST', '/api/artikel/:id/bewegung', async (ctx) => {
   return { ok: true };
 });
 route('GET', '/api/kba', (ctx) => G.kba(ctx.q.hsn, ctx.q.tsn));
+route('GET', '/api/kba/suche', (ctx) => G.kbaSuche(ctx.q));
 route('GET', '/api/kba/stand', () => KBA.stand());
 route('POST', '/api/kba/einlesen', async (ctx) => { ctx.need('Fahrzeuge', 'bearbeiten'); return KBA.einlesen(await readBody(ctx.req), ctx.user); });
 route('GET', '/api/plz/:plz', (ctx) => G.plz(ctx.p.plz));

@@ -251,8 +251,30 @@ function kba(hsn, tsn) {
   }
   return { marke: m ? m.BEZEICHNUNG : null, modelle };
 }
+// Search the KBA codes by any combination of HSN, TSN, make and model. Every word has to occur, in any order.
+const KBA_MAX = 300;
+// the directories are written in capitals without accents; Mercedes-Benz is mostly listed under its manufacturer Daimler
+const KBA_ALIAS = { MERCEDES: ['MERCEDES', 'DAIMLER'], 'MERCEDES-BENZ': ['MERCEDES', 'DAIMLER'] };
+const kbaWorte = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').toUpperCase().split(/\s+/).filter(Boolean).slice(0, 8);
+function kbaSuche({ hsn, tsn, marke, modell } = {}) {
+  const wo = [], par = [];
+  const like = (feld, werte) => { wo.push('(' + werte.map(() => `${feld} LIKE ? ESCAPE '\\'`).join(' OR ') + ')'); par.push(...werte); };
+  const esc = w => w.replace(/[\\%_]/g, '\\$&');
+  const h = String(hsn || '').trim(), t = String(tsn || '').trim().slice(0, 3);
+  if (h) { wo.push('m.HSN=?'); par.push(/^\d{1,4}$/.test(h) ? Number(h) : -1); }
+  if (t) like('m.TSN', [esc(t) + '%']);
+  for (const w of kbaWorte(marke)) like('k.BEZEICHNUNG', (KBA_ALIAS[w] || [w]).map(x => '%' + esc(x) + '%'));
+  const worte = kbaWorte(modell);
+  for (const w of worte) like('m.MODELL', ['%' + esc(w) + '%']);
+  if (!wo.length) return { rows: [], mehr: false };
+  const rows = L.db().prepare(`SELECT m.HSN, m.TSN, k.BEZEICHNUNG MARKE, m.MODELL, m.KW, m.HUBRAUM, m.TREIBSTOFF
+    FROM MODELL m LEFT JOIN (SELECT HSN, MIN(BEZEICHNUNG) BEZEICHNUNG FROM MARKE GROUP BY HSN) k ON k.HSN=m.HSN
+    WHERE ${wo.join(' AND ')} ORDER BY CASE WHEN m.MODELL LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, m.MODELL, m.KW, m.HSN, m.TSN LIMIT ${KBA_MAX + 1}`).all(...par, esc(worte[0] || '') + '%');
+  const kraftstoff = require('../kba').kraftstoff;
+  return { mehr: rows.length > KBA_MAX, rows: rows.slice(0, KBA_MAX).map(r => ({ ...r, HSN: String(r.HSN).padStart(4, '0'), PS: r.KW ? Math.round(r.KW * 1.35962) : null, KW: r.KW || null, HUBRAUM: r.HUBRAUM || null, KRAFTSTOFF: kraftstoff(r.TREIBSTOFF) })) };
+}
 function plz(p) {
   return L.db().prepare('SELECT DISTINCT STADT FROM PLZ WHERE PLZ=? ORDER BY STADT LIMIT 20').all(String(p).trim()).map(r => r.STADT);
 }
 
-module.exports = { list, getRec, saveRec, deleteRec, lookups, kundenFahrzeuge, fahrzeugHalter, link, kundenVorgaenge, fahrzeugHistorie, fahrzeugReifen, artikelBewegungen, kba, plz, hashPassword, checkPassword, entity };
+module.exports = { list, getRec, saveRec, deleteRec, lookups, kundenFahrzeuge, fahrzeugHalter, link, kundenVorgaenge, fahrzeugHistorie, fahrzeugReifen, artikelBewegungen, kba, kbaSuche, plz, hashPassword, checkPassword, entity };

@@ -130,6 +130,21 @@ test('KBA directory: new codes, refreshed data, kept names, no step back', async
   await assert.rejects(KBA.einlesen(Buffer.from('kein PDF')), e => e.status === 400);
 });
 
+test('KBA search by HSN, TSN, make and model', () => {
+  const d = L.db();
+  d.exec("INSERT INTO MARKE (BEZEICHNUNG, HSN) VALUES ('CITROEN TEST', 9801), ('DAIMLERTEST', 9802)");
+  d.exec("INSERT INTO MODELL (HSN, TSN, MODELL, KW, HUBRAUM, TREIBSTOFF) VALUES (9801,'XAA','PROBE C4 KOMBI',80,1560,'0002'), (9801,'XAB','PROBE C5',0,0,'0004'), (9802,'XAA','PROBE 100% A',50,1000,'0001')");
+  const s = q => G.kbaSuche(q).rows.map(r => r.HSN + r.TSN).sort();
+  assert.deepStrictEqual(s({ marke: 'Citroën', modell: 'kombi probe' }), ['9801XAA']);
+  assert.deepStrictEqual(s({ tsn: 'xaa', modell: 'probe' }), ['9801XAA', '9802XAA']);
+  assert.deepStrictEqual(s({ hsn: '9801' }), ['9801XAA', '9801XAB']);
+  assert.deepStrictEqual(s({ marke: 'Mercedes', modell: 'probe' }), ['9802XAA'], 'Mercedes is listed under Daimler');
+  assert.deepStrictEqual(s({ modell: '100%' }), ['9802XAA'], '% is no wildcard');
+  assert.deepStrictEqual([s({}), s({ hsn: 'abc' }), s({ hsn: '9801', modell: 'gibtsnicht' })], [[], [], []]);
+  const r = G.kbaSuche({ hsn: '9801', tsn: 'XAA' }).rows[0];
+  assert.deepStrictEqual([r.MARKE, r.KW, r.PS, r.HUBRAUM, r.KRAFTSTOFF], ['CITROEN TEST', 80, 109, 1560, 'Diesel']);
+});
+
 test('server: broken addresses give an error message instead of ending the program', async () => {
   const port = await new Promise(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
   const dir = path.join(tmp, 'server');
