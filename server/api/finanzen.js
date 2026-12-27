@@ -150,25 +150,28 @@ function serienbriefEmpfaenger(q) {
      (SELECT MAX(r.DATUM) FROM RECHNUNGEN r WHERE r.KUNID=k.KUNID) LETZTERBESUCH FROM KUNDEN k WHERE ${where.join(' AND ')} ORDER BY k.NAME, k.VORNAME LIMIT 5000`).all(...p);
 }
 
-function dashboard() {
+// kann(right): may the user see this area? Areas without permission are returned as null
+function dashboard(kann = () => true) {
   const d = L.db();
   const heute = L.today(); const monat = heute.slice(0, 7);
   const one = (sql, ...p) => d.prepare(sql).get(...p);
-  const op = offenePosten();
+  const op = kann('Offene Posten') ? offenePosten() : null;
+  const umsatz = kann('Auswetung');
+  const arten = [kann('Rechnungen') && 1, kann('Rechnungskorrekturen') && 2].filter(Boolean);
   return {
     heute,
-    umsatzMonat: one("SELECT ROUND(COALESCE(SUM(GNETTO),0),2) n, COUNT(*) c FROM RECHNUNGEN WHERE strftime('%Y-%m',DATUM)=?", monat),
-    umsatzJahr: one("SELECT ROUND(COALESCE(SUM(GNETTO),0),2) n, COUNT(*) c FROM RECHNUNGEN WHERE strftime('%Y',DATUM)=?", heute.slice(0, 4)),
-    offen: { summe: op.sum, anzahl: op.rows.length, ueberfaellig: op.ueberfaellig },
-    kasse: kassenbuch({ von: heute, bis: heute }).endbestand,
+    umsatzMonat: umsatz ? one("SELECT ROUND(COALESCE(SUM(GNETTO),0),2) n, COUNT(*) c FROM RECHNUNGEN WHERE strftime('%Y-%m',DATUM)=?", monat) : null,
+    umsatzJahr: umsatz ? one("SELECT ROUND(COALESCE(SUM(GNETTO),0),2) n, COUNT(*) c FROM RECHNUNGEN WHERE strftime('%Y',DATUM)=?", heute.slice(0, 4)) : null,
+    offen: op ? { summe: op.sum, anzahl: op.rows.length, ueberfaellig: op.ueberfaellig } : null,
+    kasse: kann('Kassenbuch') ? kassenbuch({ von: heute, bis: heute }).endbestand : null,
     huFaellig: one("SELECT COUNT(*) n FROM FAHRZEUGE WHERE HU BETWEEN ? AND ?", monat + '-01', monat + '-31').n,
     reifenEingelagert: one('SELECT COUNT(*) n FROM REIFENEINLAGERUNG WHERE COALESCE(STATUS,0)=0').n,
     termineHeute: d.prepare("SELECT * FROM SW_TERMINE WHERE substr(BEGINN,1,10)=? ORDER BY BEGINN").all(heute),
     aufgaben: d.prepare("SELECT * FROM SW_AUFGABEN WHERE COALESCE(ERLEDIGT,0)=0 ORDER BY COALESCE(FAELLIG,'9999'), PRIORITAET DESC LIMIT 8").all(),
-    letzte: d.prepare(`SELECT r.RECHNUNGID, r.TYP, r.RECHNUNGNUMMER, r.DATUM, ${kname} KUNDE, r.GBRUTTO, ${offenExpr} OFFEN FROM RECHNUNGEN r ORDER BY r.RECHNUNGID DESC LIMIT 8`).all(),
+    letzte: !arten.length ? null : d.prepare(`SELECT r.RECHNUNGID, r.TYP, r.RECHNUNGNUMMER, r.DATUM, ${kname} KUNDE, r.GBRUTTO, ${offenExpr} OFFEN FROM RECHNUNGEN r WHERE CASE WHEN r.TYP=2 THEN 2 ELSE 1 END IN (${arten}) ORDER BY r.RECHNUNGID DESC LIMIT 8`).all(),
     zaehler: {
       kunden: one('SELECT COUNT(*) n FROM KUNDEN').n, fahrzeuge: one('SELECT COUNT(*) n FROM FAHRZEUGE').n,
-      rechnungen: one('SELECT COUNT(*) n FROM RECHNUNGEN').n, artikel: one('SELECT COUNT(*) n FROM ARTIKEL').n,
+      rechnungen: kann('Rechnungen') ? one('SELECT COUNT(*) n FROM RECHNUNGEN').n : null, artikel: one('SELECT COUNT(*) n FROM ARTIKEL').n,
     },
   };
 }

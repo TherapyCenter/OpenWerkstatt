@@ -13,7 +13,7 @@ Handbuch: **[Deutsch](docs/handbuch.html)** · **[English](docs/handbook-en.html
 |---|---|---|
 | Windows | `OpenWerkstatt-Setup-<Version>.exe` (Node.js ist enthalten) | Startmenü → *OpenWerkstatt* bzw. *OpenWerkstatt im Netzwerk* |
 | Linux / macOS | Node.js ab 22.13, dann `./installer/unix/install.sh` | `openwerkstatt` (Netzwerk: `openwerkstatt --netzwerk`) |
-| Container (Docker/Podman) | fertiges Image `ghcr.io/therapycenter/openwerkstatt:3.0.0` oder `podman build -t openwerkstatt:3.0.0 .` bzw. `docker compose up -d --build` | `http://<Rechner>:3700` (Daten im Volume `/data`) |
+| Container (Docker/Podman) | fertiges Image `ghcr.io/therapycenter/openwerkstatt:3.0.1` oder `podman build -t openwerkstatt:3.0.1 .` bzw. `docker compose up -d --build` | `http://<Rechner>:3700` (Daten im Volume `/data`) |
 | Umbrel | App Store → ⋯ → *Community App Stores* → `https://github.com/TherapyCenter/umbrel-app-store` → OpenWerkstatt installieren | `http://umbrel.local:3700` |
 | ohne Installation | Node.js ab 22.13 | `OpenWerkstatt starten.bat` bzw. `./openwerkstatt.sh` oder `node server/index.js --open` |
 

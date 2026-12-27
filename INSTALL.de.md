@@ -169,12 +169,12 @@ Im OpenWerkstatt-Ordner (dort liegt das `Dockerfile`):
 
 ```sh
 # Podman
-podman build -t openwerkstatt:3.0.0 .
-podman run -d --name openwerkstatt --restart unless-stopped -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.0
+podman build -t openwerkstatt:3.0.1 .
+podman run -d --name openwerkstatt --restart unless-stopped -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.1
 
 # Docker
-docker build -t openwerkstatt:3.0.0 .
-docker run -d --name openwerkstatt --restart unless-stopped -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.0
+docker build -t openwerkstatt:3.0.1 .
+docker run -d --name openwerkstatt --restart unless-stopped -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.1
 ```
 
 Oder mit Compose (Datei `compose.yaml` liegt bei):
@@ -213,9 +213,9 @@ podman start openwerkstatt          # wieder starten
 **Update:** neue Version holen, Image neu bauen und den Container neu anlegen. Die Daten im Volume bleiben erhalten:
 
 ```sh
-podman build -t openwerkstatt:3.0.0 .
+podman build -t openwerkstatt:3.0.1 .
 podman rm -f openwerkstatt
-podman run -d --name openwerkstatt --restart unless-stopped -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.0
+podman run -d --name openwerkstatt --restart unless-stopped -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.1
 ```
 
 Mit Compose: `docker compose up -d --build`.
@@ -224,7 +224,7 @@ Mit Compose: `docker compose up -d --build`.
 
 ```ini
 [Container]
-Image=localhost/openwerkstatt:3.0.0
+Image=localhost/openwerkstatt:3.0.1
 ContainerName=openwerkstatt
 PublishPort=3700:3700
 Volume=openwerkstatt-daten:/data

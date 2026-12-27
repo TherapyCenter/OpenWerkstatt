@@ -6,6 +6,7 @@ module.exports = function register(route) {
   route('GET', '/api/ch/mwst', (ctx) => { ctx.need('FIBU', 'anzeigen'); return require('./mwst').calcular(ctx.q); });
   route('GET', '/api/ch/mwst/csv', (ctx) => { ctx.need('FIBU', 'anzeigen'); const r = require('./mwst').csv(ctx.q); return { _download: r.buffer, filename: r.filename, type: 'text/csv; charset=utf-8' }; });
   route('GET', '/api/ch/qr/:id', (ctx) => {
+    ctx.needRechnung(ctx.p.id);
     const VG = require('../api/vorgang');
     const d = VG.load('rechnung', Number(ctx.p.id));
     return require('./qrbill').daten(d.kopf, d.offen);

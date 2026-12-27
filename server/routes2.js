@@ -29,8 +29,8 @@ module.exports = function register(route, { json, readBody }) {
     const d = VG.load(typ, id);
     return { buf: PDF.vorgangPdf(typ, d), name: `${v.title}_${d.kopf[v.nr]}.pdf` };
   }
-  route('GET', '/api/pdf/vorgang/:typ/:id', (ctx) => { const p = vorgangPdf(ctx.p.typ, ctx.p.id, { zugferd: ctx.q.zugferd === '1', vorschau: ctx.q.vorschau === '1' }); return { _download: p.buf, filename: fname(p.name), type: 'application/pdf' }; });
-  route('GET', '/api/pdf/mahnung/:id', (ctx) => { const m = FI.mahnung(ctx.p.id); return { _download: PDF.mahnungPdf(m), filename: `Mahnung_${m.rechnung.RECHNUNGNUMMER}.pdf`, type: 'application/pdf' }; });
+  route('GET', '/api/pdf/vorgang/:typ/:id', (ctx) => { ctx.needBeleg(ctx.p.typ, ctx.p.id); const p = vorgangPdf(ctx.p.typ, ctx.p.id, { zugferd: ctx.q.zugferd === '1', vorschau: ctx.q.vorschau === '1' }); return { _download: p.buf, filename: fname(p.name), type: 'application/pdf' }; });
+  route('GET', '/api/pdf/mahnung/:id', (ctx) => { ctx.need('Mahnungen', 'anzeigen'); const m = FI.mahnung(ctx.p.id); return { _download: PDF.mahnungPdf(m), filename: `Mahnung_${m.rechnung.RECHNUNGNUMMER}.pdf`, type: 'application/pdf' }; });
 
   // ---------- Email ----------
   const platz = (t, k) => String(t || '').replace(/\{(\w+)\}/g, (m, n) => ({ Nummer: k.nr, Vorgang: k.titel, Name: k.name, Anrede: k.anrede, Briefanrede: k.briefanrede, Firma: L.firma().FIRMENNAME || '', Betrag: k.betrag, Datum: k.datum, Zahlungslink: k.zahlungslink || '' }[n] ?? m));
@@ -39,6 +39,7 @@ module.exports = function register(route, { json, readBody }) {
   const eur = v => new Intl.NumberFormat(I18N.locale(docLang()), { style: 'currency', currency: L.waehrung() }).format(v);
   route('GET', '/api/mail/vorlage/:art/:typ/:id', (ctx) => {
     const { art, typ, id } = ctx.p;
+    if (art === 'mahnung') ctx.need('Mahnungen', 'anzeigen'); else ctx.needBeleg(typ, id);
     let to = '', k;
     if (art === 'mahnung') {
       const m = FI.mahnung(id); const r = m.rechnung;
@@ -70,6 +71,7 @@ module.exports = function register(route, { json, readBody }) {
   route('POST', '/api/mail/senden', async (ctx) => {
     const b = await json(ctx.req);
     const atts = [];
+    if (b.art === 'mahnung') ctx.need('Mahnungen', 'anzeigen'); else if (b.art === 'vorgang') ctx.needBeleg(b.typ, b.id);
     if (b.art === 'mahnung') { const m = FI.mahnung(b.id); atts.push({ filename: `Mahnung_${m.rechnung.RECHNUNGNUMMER}.pdf`, content: PDF.mahnungPdf(m), contentType: 'application/pdf' }); }
     else if (b.art === 'vorgang') {
       const v = V[b.typ];
@@ -107,10 +109,11 @@ module.exports = function register(route, { json, readBody }) {
   route('GET', '/api/nachricht/protokoll', () => NR.liste());
   route('GET', '/api/nachricht/fertig/:id', (ctx) => NR.fertigVorschau(Number(ctx.p.id)));
   route('POST', '/api/nachricht/fertig', async (ctx) => { const b = await json(ctx.req); return NR.fertigSenden({ auftragid: Number(b.id), kanal: b.kanal, an: b.an, text: b.text, benutzer: benutzer(ctx) }); });
-  route('GET', '/api/nachricht/beleg/:typ/:id', (ctx) => NR.belegVorschau(ctx.p.typ, Number(ctx.p.id)));
+  route('GET', '/api/nachricht/beleg/:typ/:id', (ctx) => { ctx.needBeleg(ctx.p.typ, ctx.p.id); return NR.belegVorschau(ctx.p.typ, Number(ctx.p.id)); });
   route('POST', '/api/nachricht/beleg', async (ctx) => {
     const b = await json(ctx.req);
     if (!V[b.typ]) throw new L.HttpError(400, 'Unbekannte Belegart.');
+    ctx.needBeleg(b.typ, b.id);
     const p = vorgangPdf(b.typ, b.id);
     return NR.belegSenden({ typ: b.typ, id: Number(b.id), kanal: b.kanal, an: b.an, text: b.text, benutzer: benutzer(ctx), pdf: { buf: p.buf, name: fname(p.name) } });
   });
@@ -131,12 +134,12 @@ module.exports = function register(route, { json, readBody }) {
   route('GET', '/api/mail/protokoll', () => L.db().prepare('SELECT * FROM SW_MAILS ORDER BY ID DESC LIMIT 1000').all());
 
   // ---------- Purchasing ----------
-  route('GET', '/api/eingang/:id', (ctx) => EK.load(ctx.p.id));
+  route('GET', '/api/eingang/:id', (ctx) => { ctx.need('Einkauf', 'anzeigen'); return EK.load(ctx.p.id); });
   route('POST', '/api/eingang', async (ctx) => { ctx.need('Einkauf', 'erstellen'); return EK.save(await json(ctx.req), ctx.user); });
-  route('DELETE', '/api/eingang/:id', (ctx) => EK.remove(ctx.p.id, ctx.user));
-  route('POST', '/api/eingang/zahlung', async (ctx) => EK.addPayment(await json(ctx.req), ctx.user));
-  route('DELETE', '/api/eingang/zahlung/:id', (ctx) => EK.deletePayment(ctx.p.id));
-  route('POST', '/api/eingang/erechnung', async (ctx) => EK.importErechnung(await readBody(ctx.req), ctx.q.name, ctx.user));
+  route('DELETE', '/api/eingang/:id', (ctx) => { ctx.need('Einkauf', 'löschen'); return EK.remove(ctx.p.id, ctx.user); });
+  route('POST', '/api/eingang/zahlung', async (ctx) => { ctx.need('Einkauf', 'bearbeiten'); return EK.addPayment(await json(ctx.req), ctx.user); });
+  route('DELETE', '/api/eingang/zahlung/:id', (ctx) => { ctx.need('Einkauf', 'bearbeiten'); return EK.deletePayment(ctx.p.id); });
+  route('POST', '/api/eingang/erechnung', async (ctx) => { ctx.need('Einkauf', 'erstellen'); return EK.importErechnung(await readBody(ctx.req), ctx.q.name, ctx.user); });
   route('POST', '/api/erechnung/lesen', async (ctx) => {
     const buf = await readBody(ctx.req); const X = require('./xml');
     const xml = buf.subarray(0, 5).toString() === '%PDF-' ? X.xmlFromPdf(buf) : buf.toString('utf8');
@@ -168,50 +171,50 @@ module.exports = function register(route, { json, readBody }) {
   route('GET', '/api/zeit/feiertage/:jahr', (ctx) => ZT.feiertage(Number(ctx.p.jahr)));
 
   // ---------- Vehicle trading ----------
-  route('GET', '/api/handel/:id/kalkulation', (ctx) => HD.kalkulation(ctx.p.id));
-  route('GET', '/api/handel/:id/aufwand', (ctx) => HD.aufwandListe(ctx.p.id));
+  route('GET', '/api/handel/:id/kalkulation', (ctx) => { ctx.need('Fahrzeuge', 'anzeigen'); return HD.kalkulation(ctx.p.id); });
+  route('GET', '/api/handel/:id/aufwand', (ctx) => { ctx.need('Fahrzeuge', 'anzeigen'); return HD.aufwandListe(ctx.p.id); });
   route('POST', '/api/handel/aufwand', async (ctx) => HD.aufwandSpeichern(await json(ctx.req)));
   route('DELETE', '/api/handel/aufwand/:id', (ctx) => HD.aufwandLoeschen(ctx.p.id));
   route('POST', '/api/handel/:id/umbuchen', async (ctx) => HD.umbuchen(Number(ctx.p.id), await json(ctx.req)));
   route('GET', '/api/handel/:id/position', (ctx) => HD.position(Number(ctx.p.id), ctx.q.art));
-  route('GET', '/api/handel/statistik', (ctx) => HD.statistik(ctx.q));
-  route('GET', '/api/handel/bestand', () => HD.bestand());
+  route('GET', '/api/handel/statistik', (ctx) => { ctx.need('Fahrzeuge', 'anzeigen'); return HD.statistik(ctx.q); });
+  route('GET', '/api/handel/bestand', (ctx) => { ctx.need('Fahrzeuge', 'anzeigen'); return HD.bestand(); });
   route('GET', '/api/kaufvertrag/neu', (ctx) => HD.vertragNeu(ctx.q));
-  route('POST', '/api/kaufvertrag/:id/rechnung', (ctx) => HD.vertragRechnung(ctx.p.id, ctx.user));
+  route('POST', '/api/kaufvertrag/:id/rechnung', (ctx) => { ctx.need('Rechnungen', 'erstellen'); return HD.vertragRechnung(ctx.p.id, ctx.user); });
 
   // ---------- Documents: down payment, collective invoice ----------
-  route('GET', '/api/anzahlung/:auftragid', (ctx) => VG.anzahlungen(ctx.p.auftragid));
-  route('POST', '/api/anzahlung', async (ctx) => VG.anzahlungSpeichern(await json(ctx.req)));
-  route('DELETE', '/api/anzahlung/:id', (ctx) => VG.anzahlungLoeschen(ctx.p.id));
-  route('POST', '/api/anzahlung/:id/rechnung', (ctx) => VG.anzahlungRechnung(ctx.p.id, ctx.user));
-  route('POST', '/api/sammelrechnung', async (ctx) => { const b = await json(ctx.req); return VG.sammelrechnung(b.typ, b.ids, ctx.user); });
+  route('GET', '/api/anzahlung/:auftragid', (ctx) => { ctx.need('Aufträge', 'anzeigen'); return VG.anzahlungen(ctx.p.auftragid); });
+  route('POST', '/api/anzahlung', async (ctx) => { ctx.need('Aufträge', 'bearbeiten'); return VG.anzahlungSpeichern(await json(ctx.req)); });
+  route('DELETE', '/api/anzahlung/:id', (ctx) => { ctx.need('Aufträge', 'bearbeiten'); return VG.anzahlungLoeschen(ctx.p.id); });
+  route('POST', '/api/anzahlung/:id/rechnung', (ctx) => { ctx.need('Rechnungen', 'erstellen'); return VG.anzahlungRechnung(ctx.p.id, ctx.user); });
+  route('POST', '/api/sammelrechnung', async (ctx) => { ctx.need('Rechnungen', 'erstellen'); const b = await json(ctx.req); return VG.sammelrechnung(b.typ, b.ids, ctx.user); });
 
   // ---------- Cash register ----------
-  route('GET', '/api/kasse', () => KS.status());
+  route('GET', '/api/kasse', (ctx) => { ctx.need('Kasse', 'anzeigen'); return KS.status(); });
   route('POST', '/api/kasse/bon', async (ctx) => { ctx.need('Kasse', 'erstellen'); return KS.bon(await json(ctx.req), ctx.user); });
-  route('POST', '/api/kasse/bewegung', async (ctx) => KS.bewegung(await json(ctx.req), ctx.user));
-  route('POST', '/api/kasse/storno/:id', async (ctx) => KS.storno(ctx.p.id, await json(ctx.req), ctx.user));
-  route('GET', '/api/kasse/bon/:id', (ctx) => KS.beleg(ctx.p.id));
-  route('GET', '/api/kasse/journal', (ctx) => KS.journal(ctx.q));
-  route('GET', '/api/kasse/abschluss/vorschau', () => KS.abschlussVorschau());
-  route('POST', '/api/kasse/abschluss', async (ctx) => KS.abschluss(await json(ctx.req)));
-  route('GET', '/api/kasse/abschluesse', () => KS.abschluesse());
-  route('GET', '/api/kasse/abschluss/:id', (ctx) => KS.abschlussDetail(ctx.p.id));
-  route('GET', '/api/kasse/dsfinvk', (ctx) => { const r = KS.dsfinvk(ctx.q); return { _download: r.buffer, filename: r.filename, type: 'application/zip' }; });
-  route('POST', '/api/kasse/ec', async (ctx) => { const b = await json(ctx.req); return ZVT.zahlen(b.betrag); });
+  route('POST', '/api/kasse/bewegung', async (ctx) => { ctx.need('Kasse', 'erstellen'); return KS.bewegung(await json(ctx.req), ctx.user); });
+  route('POST', '/api/kasse/storno/:id', async (ctx) => { ctx.need('Kasse', 'erstellen'); return KS.storno(ctx.p.id, await json(ctx.req), ctx.user); });
+  route('GET', '/api/kasse/bon/:id', (ctx) => { ctx.need('Kasse', 'anzeigen'); return KS.beleg(ctx.p.id); });
+  route('GET', '/api/kasse/journal', (ctx) => { ctx.need('Kasse', 'anzeigen'); return KS.journal(ctx.q); });
+  route('GET', '/api/kasse/abschluss/vorschau', (ctx) => { ctx.need('Kasse', 'anzeigen'); return KS.abschlussVorschau(); });
+  route('POST', '/api/kasse/abschluss', async (ctx) => { ctx.need('Kasse', 'erstellen'); return KS.abschluss(await json(ctx.req)); });
+  route('GET', '/api/kasse/abschluesse', (ctx) => { ctx.need('Kasse', 'anzeigen'); return KS.abschluesse(); });
+  route('GET', '/api/kasse/abschluss/:id', (ctx) => { ctx.need('Kasse', 'anzeigen'); return KS.abschlussDetail(ctx.p.id); });
+  route('GET', '/api/kasse/dsfinvk', (ctx) => { ctx.need('Kasse', 'anzeigen'); const r = KS.dsfinvk(ctx.q); return { _download: r.buffer, filename: r.filename, type: 'application/zip' }; });
+  route('POST', '/api/kasse/ec', async (ctx) => { ctx.need('Kasse', 'erstellen'); const b = await json(ctx.req); return ZVT.zahlen(b.betrag); });
   route('POST', '/api/kasse/ec/test', () => ZVT.test());
   route('POST', '/api/kasse/krypto', async (ctx) => { ctx.need('Kasse', 'erstellen'); return require('./btcpay').kasseStart(await json(ctx.req)); });
-  route('GET', '/api/kasse/krypto/:id', (ctx) => require('./btcpay').kasseStatus(Number(ctx.p.id)));
+  route('GET', '/api/kasse/krypto/:id', (ctx) => { ctx.need('Kasse', 'anzeigen'); return require('./btcpay').kasseStatus(Number(ctx.p.id)); });
   route('POST', '/api/kasse/krypto/:id/abbrechen', (ctx) => { ctx.need('Kasse', 'erstellen'); return require('./btcpay').kasseAbbrechen(Number(ctx.p.id)); });
-  route('POST', '/api/tse/einrichten', async (ctx) => TSE.einrichten(await json(ctx.req)));
+  route('POST', '/api/tse/einrichten', async (ctx) => { ctx.need('Einstellungen', 'anzeigen'); return TSE.einrichten(await json(ctx.req)); });
   route('GET', '/api/tse/status', () => TSE.status());
-  route('GET', '/api/tse/export', async (ctx) => ({ _download: await TSE.export(ctx.q), filename: `TSE-Export_${ctx.q.von || ''}_${ctx.q.bis || ''}.tar`, type: 'application/x-tar' }));
+  route('GET', '/api/tse/export', async (ctx) => { ctx.need('Kasse', 'anzeigen'); return { _download: await TSE.export(ctx.q), filename: `TSE-Export_${ctx.q.von || ''}_${ctx.q.bis || ''}.tar`, type: 'application/x-tar' }; });
 
   // ---------- Crypto payment via BTCPay Server ----------
   const BTC = require('./btcpay');
   route('POST', '/api/btcpay/test', (ctx) => { ctx.need('Einstellungen', 'anzeigen'); BTC.zahlartId(); return BTC.test(); });
   route('POST', '/api/btcpay/link/:rid', async (ctx) => { ctx.need('Zahlungen', 'erstellen'); const b = await json(ctx.req); return BTC.link(Number(ctx.p.rid), { neu: !!b.neu }); });
-  route('GET', '/api/btcpay/rechnung/:rid', (ctx) => ({ aktiv: BTC.bereit(), eintraege: BTC.liste(Number(ctx.p.rid)) }));
+  route('GET', '/api/btcpay/rechnung/:rid', (ctx) => { ctx.needRechnung(ctx.p.rid); return { aktiv: BTC.bereit(), eintraege: BTC.liste(Number(ctx.p.rid)) }; });
   route('POST', '/api/btcpay/pruefen', (ctx) => { ctx.need('Zahlungen', 'erstellen'); return BTC.pruefen({ user: ctx.user && ctx.user.name }); });
 
   // ---------- Interfaces / data import ----------

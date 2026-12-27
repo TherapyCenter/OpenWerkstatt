@@ -181,7 +181,7 @@ test('E-Mail-Vorlage enthält den Zahlungslink vor dem Gruß', async () => {
   require('../server/routes2')((m, p, fn) => routes.set(`${m} ${p}`, fn), { json: async () => ({}), readBody: async () => Buffer.alloc(0) });
   const r = rechnung(55);
   const a = await BTC.link(r.RECHNUNGID);
-  const v = routes.get('GET /api/mail/vorlage/:art/:typ/:id')({ p: { art: 'vorgang', typ: 'rechnung', id: String(r.RECHNUNGID) }, q: {} });
+  const v = routes.get('GET /api/mail/vorlage/:art/:typ/:id')({ p: { art: 'vorgang', typ: 'rechnung', id: String(r.RECHNUNGID) }, q: {}, needBeleg: () => {} });
   assert.ok(v.text.includes(`Bitcoin, Lightning oder USDT bezahlen:\n${a.link}\n\nMit freundlichen Grüßen`), v.text);
 });
 

@@ -198,7 +198,7 @@ Views.kasse = async (main) => {
             const za = await dialog(`Auftrag ${a.AUFTRAGNUMMER} über ${fmt.money(a.GBRUTTO)} bezahlen`, h('div', null, 'Zahlart wählen:'), [{ label: 'Bar', cls: 'primary', value: 'BAR' }, { label: 'EC-Karte', value: 'EC' }, ...(st.krypto ? [{ label: '₿ Krypto', value: 'KRYPTO' }] : []), { label: 'Abbrechen', value: null }]);
             if (za) bezahlen(za, { auftragid: a.AUFTRAGID, betrag: a.GBRUTTO });
           } }, '🛠️ Auftrag bezahlen'),
-          h('button', { class: 'btn mittel', onclick: async () => {
+          App.denied('Offene Posten') ? null : h('button', { class: 'btn mittel', onclick: async () => {
             if (!pruefeBediener()) return;
             const op = await api('/api/finanzen/op');
             const g = miniGrid([{ f: 'RECHNUNGNUMMER', l: 'Rechnung', w: 90 }, { f: 'DATUM', l: 'Datum', w: 90, t: 'date' }, { f: 'KUNDE', l: 'Kunde', w: 220 }, { f: 'OFFEN', l: 'Offen', w: 100, t: 'money' }], op.rows.filter(r => r.OFFEN > 0), { height: 380 });

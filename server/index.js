@@ -145,11 +145,12 @@ route('GET', '/api/nextnumber/:ent', (ctx) => { const e = G.entity(ctx.p.ent); r
 
 // sub lists
 route('GET', '/api/kunden/:id/fahrzeuge', (ctx) => G.kundenFahrzeuge(ctx.p.id));
-route('GET', '/api/kunden/:id/vorgaenge', (ctx) => G.kundenVorgaenge(ctx.p.id));
+// documents of a customer/vehicle: only the kinds the user may see
+route('GET', '/api/kunden/:id/vorgaenge', (ctx) => G.kundenVorgaenge(ctx.p.id).filter(r => ctx.can(vRight(r.typ), 'anzeigen')));
 route('PUT', '/api/kunden/:id/fahrzeuge/:fid', (ctx) => G.link(ctx.p.id, ctx.p.fid, true));
 route('DELETE', '/api/kunden/:id/fahrzeuge/:fid', (ctx) => G.link(ctx.p.id, ctx.p.fid, false));
 route('GET', '/api/fahrzeuge/:id/halter', (ctx) => G.fahrzeugHalter(ctx.p.id));
-route('GET', '/api/fahrzeuge/:id/historie', (ctx) => G.fahrzeugHistorie(ctx.p.id));
+route('GET', '/api/fahrzeuge/:id/historie', (ctx) => G.fahrzeugHistorie(ctx.p.id).filter(r => ctx.can(vRight(r.typ), 'anzeigen')));
 route('GET', '/api/fahrzeuge/:id/reifen', (ctx) => G.fahrzeugReifen(ctx.p.id));
 route('GET', '/api/artikel/:id/bewegungen', (ctx) => G.artikelBewegungen(ctx.p.id));
 route('POST', '/api/artikel/:id/bewegung', async (ctx) => {
@@ -165,10 +166,11 @@ route('GET', '/api/plz/:plz', (ctx) => G.plz(ctx.p.plz));
 route('GET', '/api/suche', (ctx) => {
   const s = '%' + String(ctx.q.q || '').toLowerCase() + '%';
   const d = L.db();
+  const typen = [ctx.can('Rechnungen', 'anzeigen') && 1, ctx.can('Rechnungskorrekturen', 'anzeigen') && 2].filter(Boolean);
   return {
-    kunden: d.prepare("SELECT KUNID id, NUMMER nr, TRIM(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')) name, ORT ort FROM KUNDEN WHERE ulower(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')||' '||COALESCE(NUMMER,'')||' '||COALESCE(TELEFON,'')||' '||COALESCE(MOBIL,'')) LIKE ? LIMIT 8").all(s),
-    fahrzeuge: d.prepare("SELECT FAHR_ID id, KENNZEICHEN kz, TRIM(COALESCE(MARKE,'')||' '||COALESCE(MODELL,'')) name FROM FAHRZEUGE WHERE ulower(COALESCE(KENNZEICHEN,'')||' '||COALESCE(FZIDENTNR,'')) LIKE ? LIMIT 8").all(s),
-    rechnungen: d.prepare("SELECT RECHNUNGID id, TYP typ, RECHNUNGNUMMER nr, DATUM datum, KUNNAME name, GBRUTTO brutto FROM RECHNUNGEN WHERE CAST(RECHNUNGNUMMER AS TEXT) LIKE ? ORDER BY RECHNUNGID DESC LIMIT 8").all(String(ctx.q.q || '').trim() + '%'),
+    kunden: !ctx.can('Kunden', 'anzeigen') ? [] : d.prepare("SELECT KUNID id, NUMMER nr, TRIM(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')) name, ORT ort FROM KUNDEN WHERE ulower(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')||' '||COALESCE(NUMMER,'')||' '||COALESCE(TELEFON,'')||' '||COALESCE(MOBIL,'')) LIKE ? LIMIT 8").all(s),
+    fahrzeuge: !ctx.can('Fahrzeuge', 'anzeigen') ? [] : d.prepare("SELECT FAHR_ID id, KENNZEICHEN kz, TRIM(COALESCE(MARKE,'')||' '||COALESCE(MODELL,'')) name FROM FAHRZEUGE WHERE ulower(COALESCE(KENNZEICHEN,'')||' '||COALESCE(FZIDENTNR,'')) LIKE ? LIMIT 8").all(s),
+    rechnungen: !typen.length ? [] : d.prepare(`SELECT RECHNUNGID id, TYP typ, RECHNUNGNUMMER nr, DATUM datum, KUNNAME name, GBRUTTO brutto FROM RECHNUNGEN WHERE CASE WHEN TYP=2 THEN 2 ELSE 1 END IN (${typen}) AND CAST(RECHNUNGNUMMER AS TEXT) LIKE ? ORDER BY RECHNUNGID DESC LIMIT 8`).all(String(ctx.q.q || '').trim() + '%'),
   };
 });
 
@@ -177,16 +179,17 @@ const vRight = typ => { const v = require('../public/js/entities.js').V[typ]; if
 // must stay before /api/vorgang/:typ
 route('POST', '/api/vorgang/berechnen', async (ctx) => { const b = await json(ctx.req); const kopf = { ...b.kopf }; const pos = (b.pos || []).map(p => ({ ...p })); const tax = VG.calc(kopf, pos); return { kopf, pos, tax }; });
 route('GET', '/api/vorgang/:typ/neu', (ctx) => { ctx.need(vRight(ctx.p.typ), 'erstellen'); return VG.template(ctx.p.typ, ctx.q); });
-route('GET', '/api/vorgang/:typ/:id', (ctx) => { ctx.need(vRight(ctx.p.typ), 'anzeigen'); return VG.load(ctx.p.typ, ctx.p.id); });
+route('GET', '/api/vorgang/:typ/:id', (ctx) => { ctx.needBeleg(ctx.p.typ, ctx.p.id); return VG.load(ctx.p.typ, ctx.p.id); });
 route('POST', '/api/vorgang/:typ', async (ctx) => { const b = await json(ctx.req); ctx.need(vRight(ctx.p.typ), b.kopf && b.kopf[require('../public/js/entities.js').V[ctx.p.typ].pk] ? 'bearbeiten' : 'erstellen'); return VG.save(ctx.p.typ, b, ctx.user); });
 route('DELETE', '/api/vorgang/:typ/:id', (ctx) => { ctx.need(vRight(ctx.p.typ), 'löschen'); return VG.remove(ctx.p.typ, ctx.p.id, ctx.user); });
-route('POST', '/api/vorgang/:typ/:id/wandeln', async (ctx) => { const b = await json(ctx.req); ctx.need(vRight(b.ziel), 'erstellen'); return VG.convert(ctx.p.typ, ctx.p.id, b.ziel, 'wandeln', ctx.user); });
-route('POST', '/api/vorgang/:typ/:id/kopieren', async (ctx) => { const b = await json(ctx.req); ctx.need(vRight(b.ziel), 'erstellen'); return VG.convert(ctx.p.typ, ctx.p.id, b.ziel, 'kopieren', ctx.user); });
+route('POST', '/api/vorgang/:typ/:id/wandeln', async (ctx) => { ctx.needBeleg(ctx.p.typ, ctx.p.id); const b = await json(ctx.req); ctx.need(vRight(b.ziel), 'erstellen'); return VG.convert(ctx.p.typ, ctx.p.id, b.ziel, 'wandeln', ctx.user); });
+route('POST', '/api/vorgang/:typ/:id/kopieren', async (ctx) => { ctx.needBeleg(ctx.p.typ, ctx.p.id); const b = await json(ctx.req); ctx.need(vRight(b.ziel), 'erstellen'); return VG.convert(ctx.p.typ, ctx.p.id, b.ziel, 'kopieren', ctx.user); });
 route('POST', '/api/vorgang/rechnung/:id/storno', (ctx) => { ctx.need('Rechnungskorrekturen', 'erstellen'); return VG.storno(ctx.p.id, ctx.user); });
-route('POST', '/api/vorgang/:typ/flag', async (ctx) => { const b = await json(ctx.req); return VG.setFlag(ctx.p.typ, b.ids, b.flag, b.value); });
+route('POST', '/api/vorgang/:typ/flag', async (ctx) => { ctx.need(vRight(ctx.p.typ), 'anzeigen'); const b = await json(ctx.req); return VG.setFlag(ctx.p.typ, b.ids, b.flag, b.value); });
 route('GET', '/api/kunde/:id/vorgangdaten', (ctx) => VG.kundeFelder(ctx.p.id));
 route('GET', '/api/fahrzeug/:id/vorgangdaten', (ctx) => VG.fahrzeugFelder(ctx.p.id));
 route('GET', '/api/stapel/rechnungen', (ctx) => {
+  ctx.need('Rechnungen', 'anzeigen');
   const d = L.db(); const w = ['TYP IN (1,2)']; const p = [];
   if (ctx.q.von) { w.push('DATUM>=?'); p.push(ctx.q.von); }
   if (ctx.q.bis) { w.push('DATUM<=?'); p.push(ctx.q.bis); }
@@ -194,7 +197,7 @@ route('GET', '/api/stapel/rechnungen', (ctx) => {
   if (ctx.q.nrbis) { w.push('RECHNUNGNUMMER<=?'); p.push(Number(ctx.q.nrbis)); }
   if (ctx.q.status === 'ged') w.push('GEDRUCKT=1'); if (ctx.q.status === 'nged') w.push('COALESCE(GEDRUCKT,0)=0');
   const ids = d.prepare(`SELECT RECHNUNGID, TYP FROM RECHNUNGEN WHERE ${w.join(' AND ')} ORDER BY RECHNUNGNUMMER LIMIT 500`).all(...p);
-  return ids.map(r => VG.load(r.TYP === 2 ? 'korrektur' : 'rechnung', r.RECHNUNGID));
+  return ids.filter(r => r.TYP !== 2 || ctx.can('Rechnungskorrekturen', 'anzeigen')).map(r => VG.load(r.TYP === 2 ? 'korrektur' : 'rechnung', r.RECHNUNGID));
 });
 
 // payments
@@ -202,18 +205,18 @@ route('POST', '/api/zahlung', async (ctx) => { ctx.need('Zahlungen', 'erstellen'
 route('DELETE', '/api/zahlung/:id', (ctx) => { ctx.need('Zahlungen', 'löschen'); return VG.deletePayment(ctx.p.id, ctx.user); });
 
 // finance / reports
-route('GET', '/api/finanzen/op', (ctx) => FI.offenePosten(ctx.q));
-route('GET', '/api/finanzen/mahnvorschlag', () => FI.mahnVorschlag());
-route('GET', '/api/finanzen/mahnungen', () => FI.mahnungenListe());
-route('GET', '/api/finanzen/mahnung/:id', (ctx) => FI.mahnung(ctx.p.id));
-route('POST', '/api/finanzen/mahnung', async (ctx) => FI.mahnungErstellen(await json(ctx.req), ctx.user));
-route('DELETE', '/api/finanzen/mahnung/:id', (ctx) => FI.mahnungLoeschen(ctx.p.id));
-route('GET', '/api/finanzen/kassenbuch', (ctx) => FI.kassenbuch(ctx.q));
-route('GET', '/api/finanzen/rechnungsliste', (ctx) => FI.rechnungsliste(ctx.q));
-route('GET', '/api/finanzen/fibu', (ctx) => FI.fibuListe(ctx.q));
+route('GET', '/api/finanzen/op', (ctx) => { ctx.need('Offene Posten', 'anzeigen'); return FI.offenePosten(ctx.q); });
+route('GET', '/api/finanzen/mahnvorschlag', (ctx) => { ctx.need('Mahnungen', 'anzeigen'); return FI.mahnVorschlag(); });
+route('GET', '/api/finanzen/mahnungen', (ctx) => { ctx.need('Mahnungen', 'anzeigen'); return FI.mahnungenListe(); });
+route('GET', '/api/finanzen/mahnung/:id', (ctx) => { ctx.need('Mahnungen', 'anzeigen'); return FI.mahnung(ctx.p.id); });
+route('POST', '/api/finanzen/mahnung', async (ctx) => { ctx.need('Mahnungen', 'anzeigen'); return FI.mahnungErstellen(await json(ctx.req), ctx.user); });
+route('DELETE', '/api/finanzen/mahnung/:id', (ctx) => { ctx.need('Mahnungen', 'anzeigen'); return FI.mahnungLoeschen(ctx.p.id); });
+route('GET', '/api/finanzen/kassenbuch', (ctx) => { ctx.need('Kassenbuch', 'anzeigen'); return FI.kassenbuch(ctx.q); });
+route('GET', '/api/finanzen/rechnungsliste', (ctx) => { ctx.need('Ausgangsrechnungliste', 'anzeigen'); return FI.rechnungsliste(ctx.q); });
+route('GET', '/api/finanzen/fibu', (ctx) => { ctx.need('FIBU', 'anzeigen'); return FI.fibuListe(ctx.q); });
 route('GET', '/api/finanzen/datev', (ctx) => { ctx.need('FIBU', 'anzeigen'); const r = FI.datevExport(ctx.q); return { _download: r.buffer, filename: r.dateiname, type: 'text/csv; charset=windows-1252' }; });
 route('GET', '/api/finanzen/datev-stammdaten', (ctx) => { ctx.need('FIBU', 'anzeigen'); const r = require('./datev').stammdaten(ctx.q); return { _download: r.buffer, filename: r.dateiname, type: 'text/csv; charset=windows-1252' }; });
-route('GET', '/api/finanzen/gobd', (ctx) => { const r = BK.gobdExport(ctx.q.von || '2000-01-01', ctx.q.bis || L.today()); return { _download: r.buffer, filename: r.filename, type: 'application/zip' }; });
+route('GET', '/api/finanzen/gobd', (ctx) => { ctx.need('FIBU', 'anzeigen'); const r = BK.gobdExport(ctx.q.von || '2000-01-01', ctx.q.bis || L.today()); return { _download: r.buffer, filename: r.filename, type: 'application/zip' }; });
 route('GET', '/api/auswertung/umsatz', (ctx) => { ctx.need('Auswetung', 'anzeigen'); return FI.umsatz(ctx.q); });
 route('GET', '/api/auswertung/termine', (ctx) => FI.fahrzeugtermine(ctx.q));
 // reminders of vehicle due dates by email/SMS
@@ -223,7 +226,7 @@ route('POST', '/api/erinnerung/brief', async (ctx) => { const b = await json(ctx
 route('GET', '/api/erinnerung/protokoll', () => L.db().prepare(`SELECT e.*, f.KENNZEICHEN FROM SW_ERINNERUNGEN e LEFT JOIN FAHRZEUGE f ON f.FAHR_ID=e.FAHRID ORDER BY e.ID DESC LIMIT 1000`).all());
 route('POST', '/api/sms/test', async (ctx) => { const b = await json(ctx.req); return require('./messenger/sms').senden(b.an, b.text || 'Testnachricht von OpenWerkstatt: Der SMS-Versand funktioniert.'); });
 route('GET', '/api/auswertung/serienbrief', (ctx) => FI.serienbriefEmpfaenger(ctx.q));
-route('GET', '/api/dashboard', () => FI.dashboard());
+route('GET', '/api/dashboard', (ctx) => FI.dashboard(right => ctx.can(right, 'anzeigen')));
 // exchange rates for display only (invoices stay in euros)
 route('GET', '/api/kurse/aktuell', () => require('./kurse').aktuell());
 // update notice: newest release on GitHub (only displayed, never installed automatically)
@@ -232,6 +235,7 @@ route('GET', '/api/protokoll', (ctx) => L.db().prepare('SELECT * FROM SW_PROTOKO
 
 // e-invoice
 route('GET', '/api/erechnung/:id', (ctx) => {
+  ctx.needRechnung(ctx.p.id);
   const r = ER.create(ctx.p.id, ctx.q.format);
   if (ctx.q.pruefen === '1') return { problems: r.problems, xml: r.xml };
   return { _download: Buffer.from(r.xml, 'utf8'), filename: `XRechnung_${r.nr}${ctx.q.format === 'ubl' ? '_UBL' : ''}.xml`, type: 'application/xml' };
@@ -310,12 +314,12 @@ route('PUT', '/api/benutzer/:id/rechte', async (ctx) => {
   const ids = await json(ctx.req); const d = L.db();
   d.prepare('DELETE FROM ZUGRIFFVERWEIGERT WHERE BENUTZERID=?').run(ctx.p.id);
   for (const r of ids) d.prepare('INSERT INTO ZUGRIFFVERWEIGERT (BENUTZERID, RECHTEID, GEAENDERT) VALUES (?,?,?)').run(ctx.p.id, r, L.now());
-  for (const s of sessions.values()) if (String(s.id) === String(ctx.p.id)) s.denied = userRights(s.id);
+  for (const s of sessions.values()) if (String(s.id) === String(ctx.p.id) && s.mandant === dbm.current()) s.denied = userRights(s.id);
   return { ok: true };
 });
 
 // backup & import
-route('GET', '/api/sicherung', (ctx) => { const r = BK.createBackup({ password: ctx.q.passwort || null, ohneDateien: ctx.q.ohneDateien === '1' }); L.setSw('sicherung.letzte', L.now()); return { _download: r.buffer, filename: r.filename, type: 'application/octet-stream' }; });
+route('GET', '/api/sicherung', (ctx) => { ctx.need('Einstellungen', 'anzeigen'); const r = BK.createBackup({ password: ctx.q.passwort || null, ohneDateien: ctx.q.ohneDateien === '1' }); L.setSw('sicherung.letzte', L.now()); return { _download: r.buffer, filename: r.filename, type: 'application/octet-stream' }; });
 route('POST', '/api/sicherung/pruefen', async (ctx) => BK.inspectBackup(await readBody(ctx.req)));
 route('POST', '/api/sicherung/wiederherstellen', async (ctx) => { ctx.need('Einstellungen', 'anzeigen'); return BK.restoreBackup(await readBody(ctx.req), { password: ctx.req.headers['x-passwort'] ? decodeURIComponent(ctx.req.headers['x-passwort']) : null }); });
 route('GET', '/api/import/vorschau', (ctx) => { ctx.need('Einstellungen', 'anzeigen'); return KFZ.importVorschau(); });
@@ -373,7 +377,11 @@ async function handle(req, res) {
         if (!r.opts.public && loginRequired() && !user) throw new L.HttpError(401, 'Bitte anmelden.');
         const ctx = {
           req, res, user, q: Object.fromEntries(url.searchParams), p: Object.fromEntries(r.keys.map((k, i) => [k, param(m[i + 1])])),
+          can: (right, op) => can(user, right, op),
           need: (right, op) => { if (!can(user, right, op)) throw new L.HttpError(403, `Keine Berechtigung (${right}: ${op}).`); },
+          // right to see one document; invoices and corrections share a table, so the stored kind counts too
+          needBeleg: (typ, id) => { ctx.need(vRight(typ), 'anzeigen'); if (require('../public/js/entities.js').V[typ].table === 'RECHNUNGEN') ctx.needRechnung(id); },
+          needRechnung: (id) => { const r = L.db().prepare('SELECT TYP FROM RECHNUNGEN WHERE RECHNUNGID=?').get(Number(id)); ctx.need(r && r.TYP === 2 ? 'Rechnungskorrekturen' : 'Rechnungen', 'anzeigen'); },
         };
         const out = await r.handler(ctx);
         if (out && out._download) return download(res, out._download, out.filename, out.type);

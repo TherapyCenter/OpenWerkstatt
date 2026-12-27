@@ -409,8 +409,12 @@ async function editRechte(benid) {
   const groups = {};
   for (const r of s.rechte) (groups[r.KATEGORIE] = groups[r.KATEGORIE] || []).push(r);
   const boxes = [];
-  const content = h('div', { class: 'groups' }, Object.entries(groups).map(([k, list]) => h('fieldset', { class: 'grp' }, h('legend', null, k),
-    list.map(r => { const c = h('input', { type: 'checkbox', checked: !denied.has(r.ID) }); boxes.push([r.ID, c]); return h('label', { class: 'fld chk' }, c, h('span', null, r.BEZEICHNUNG.replace('bearbieten', 'bearbeiten'))); }))));
+  // the category is the heading, so the operation alone is enough where it is unique in the group
+  const OPS = { anzeigen: 'Anzeigen', erstellen: 'Erstellen', bearb: 'Bearbeiten', 'lösch': 'Löschen' };
+  const opVon = r => /preis/i.test(r.BEZEICHNUNG) ? null : Object.keys(OPS).find(o => String(r.BEZEICHNUNG).toLowerCase().includes(o));
+  const name = (r, list) => { const o = opVon(r); return o && list.filter(x => opVon(x) === o).length === 1 ? OPS[o] : r.BEZEICHNUNG.replace('Auswetung', 'Auswertung'); };
+  const content = h('div', { class: 'groups' }, Object.entries(groups).map(([k, list]) => h('fieldset', { class: 'grp' }, h('legend', null, k === 'Auswetung' ? 'Auswertung' : k),
+    list.map(r => { const c = h('input', { type: 'checkbox', checked: !denied.has(r.ID) }); boxes.push([r.ID, c]); return h('label', { class: 'fld chk' }, c, h('span', null, name(r, list))); }))));
   const w = Win.open({ title: 'Benutzerrechte (Haken = erlaubt)', width: 900, height: 620, content });
   w.setButtons(['|', { label: 'OK', cls: 'primary', icon: '✔', onClick: async () => { await api(`/api/benutzer/${benid}/rechte`, { method: 'PUT', body: boxes.filter(([, c]) => !c.checked).map(([id]) => id) }); toast('Rechte gespeichert', 'ok'); w.close(true); } }, { label: 'Abbrechen', onClick: () => w.close() }]);
   w.el.append(w.foot);

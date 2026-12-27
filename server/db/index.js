@@ -156,7 +156,28 @@ function open(file = path.join(dirOf(current()), DB_NAME)) {
   d.function('ulower', { deterministic: true }, v => v == null ? null : String(v).toLowerCase());
   initSchema(d);
   if (fresh) seed(d);
+  ensureRechte(d);
   return d;
+}
+
+// List of permissions that can be denied to a user. KFZ-Faktura backups bring their own list (same IDs 1-62);
+// without an import it is created here. Cash register and purchasing only exist in OpenWerkstatt.
+// 'Auswetung' is spelled as in the imported data, the permission checks use this key.
+function ensureRechte(d) {
+  const ins = d.prepare('INSERT OR IGNORE INTO ZUGRIFFSRECHTE (ID, KATEGORIE, BEZEICHNUNG) VALUES (?,?,?)');
+  const OPS = ['erstellen', 'bearbeiten', 'löschen', 'anzeigen'];
+  if (!d.prepare('SELECT 1 FROM ZUGRIFFSRECHTE WHERE ID<1000 LIMIT 1').get()) {
+    let id = 0;
+    const add = (kat, texte) => { for (const t of texte) ins.run(++id, kat, t); };
+    const voll = kat => add(kat, OPS.map(o => `${kat} ${o}`));
+    voll('Kunden'); voll('Fahrzeuge'); voll('Artikel'); add('Artikel', ['Einkaufspreis anzeigen']);
+    for (const kat of ['Arbeitswerte', 'Lieferanten', 'Reifeneinlagerung', 'Angebote', 'Aufträge', 'Lieferscheine', 'Rechnungen', 'Rechnungskorrekturen', 'Kassenbuch']) voll(kat);
+    add('Zahlungen', ['Zahlungen erstellen', 'Zahlungen löschen', 'Zahlungen anzeigen']);
+    for (const kat of ['Offene Posten', 'Ausgangsrechnungliste', 'Mahnungen']) add(kat, [`${kat} anzeigen`]);
+    add('Auswetung', ['Auswetung anzeigen', 'Umsatz anzeigen', 'Roherlöse anzeigen', 'Serienbriefe anzeigen']);
+    add('Benutzer', ['Benutzerverwaltung anzeigen']); add('FIBU', ['FIBU-Export anzeigen']); add('Einstellungen', ['Einstellungen anzeigen']);
+  }
+  [['Kasse', 'erstellen'], ['Kasse', 'anzeigen'], ...OPS.map(o => ['Einkauf', o])].forEach(([kat, o], i) => ins.run(1001 + i, kat, `${kat} ${o}`));
 }
 
 function initSchema(d) {

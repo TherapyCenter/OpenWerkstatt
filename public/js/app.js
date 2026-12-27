@@ -13,6 +13,7 @@ const NAV = [
   { g: 'System', items: [['einstellungen', 'einstellungen', 'Einstellungen'], ['sicherung', 'sicherung', 'Datensicherung'], ['import', 'import', 'Daten importieren'], ['datenimport', 'datenimport', 'Datenimport / Schnittstellen']] },
 ];
 // Quick bar: groups of [key, icon, label, action]; separators between the groups
+const QUICK_RECHT = { kunde: 'Kunden|erstellen', fahrzeug: 'Fahrzeuge|erstellen', einlagerung: 'Reifeneinlagerung|erstellen', angebot: 'Angebote|erstellen', auftrag: 'Aufträge|erstellen', lieferschein: 'Lieferscheine|erstellen', rechnung: 'Rechnungen|erstellen', kasse: 'Kasse', op: 'Offene Posten', kassenbuch: 'Kassenbuch', sichern: 'Einstellungen' };
 const QUICK = [
   [['start', 'start', 'Übersicht', () => App.go('start')]],
   [['kunde', 'kundeNeu', 'Neuer Kunde', () => editRecord('kunden', null)], ['fahrzeug', 'fahrzeugNeu', 'Neues Fzg.', () => editRecord('fahrzeuge', null)], ['einlagerung', 'reifen', 'Einlagerung', () => editRecord('reifen', null)]],
@@ -20,7 +21,7 @@ const QUICK = [
   [['kasse', 'kasse', 'Kasse', () => App.go('kasse')], ['op', 'op', 'Offene Posten', () => App.go('op')], ['kassenbuch', 'kassenbuch', 'Kassenbuch', () => App.go('kassenbuch')], ['termine', 'kalender', 'Termine', () => App.go('kalender')]],
   [['sichern', 'sicherung', 'Sichern', () => App.go('sicherung')]],
 ];
-const RIGHT_OF = { kunden: 'Kunden', fahrzeuge: 'Fahrzeuge', artikel: 'Artikel', arbeitswerte: 'Arbeitswerte', lieferanten: 'Lieferanten', reifen: 'Reifeneinlagerung', angebote: 'Angebote', auftraege: 'Aufträge', lieferscheine: 'Lieferscheine', rechnungen: 'Rechnungen', korrekturen: 'Rechnungskorrekturen', kassenbuch: 'Kassenbuch', zahlungen: 'Zahlungen', op: 'Offene Posten', rechnungsliste: 'Ausgangsrechnungliste', mahnungen: 'Mahnungen', fibu: 'FIBU', umsatz: 'Auswetung', einstellungen: 'Einstellungen', eingang: 'Einkauf', kasse: 'Kasse', fahrzeuglager: 'Fahrzeuge', kaufvertraege: 'Fahrzeuge' };
+const RIGHT_OF = { kunden: 'Kunden', fahrzeuge: 'Fahrzeuge', artikel: 'Artikel', arbeitswerte: 'Arbeitswerte', lieferanten: 'Lieferanten', reifen: 'Reifeneinlagerung', angebote: 'Angebote', auftraege: 'Aufträge', lieferscheine: 'Lieferscheine', rechnungen: 'Rechnungen', korrekturen: 'Rechnungskorrekturen', kassenbuch: 'Kassenbuch', zahlungen: 'Zahlungen', op: 'Offene Posten', rechnungsliste: 'Ausgangsrechnungliste', mahnungen: 'Mahnungen', fibu: 'FIBU', umsatz: 'Auswetung', einstellungen: 'Einstellungen', sicherung: 'Einstellungen', eingang: 'Einkauf', kasse: 'Kasse', fahrzeuglager: 'Fahrzeuge', kaufvertraege: 'Fahrzeuge' };
 
 const App = {
   session: {}, settings: {}, current: null, route: null,
@@ -140,21 +141,25 @@ const App = {
     setTimeout(() => u.focus(), 50);
   },
   buildMenus() {
+    // third element of a menu item: the permission it needs
+    const nav = i => NAV[i].items.map(([k, , l]) => [l, () => this.go(k), RIGHT_OF[k]]);
     const M = [
-      { l: 'OpenWerkstatt', items: [['Übersicht', () => this.go('start')], ['Mandant wechseln …', () => mandantenDialog()], '-', ['Daten sichern …', () => this.go('sicherung')], ['Daten wiederherstellen …', () => this.go('sicherung')], ['Daten importieren …', () => this.go('import')], ['Datenimport (CSV, DATANORM) …', () => this.go('datenimport')], '-', { sub: 'Sprache / Language', items: this.langMenu() }, ['Darstellung …', () => this.darstellung()], '-', ...(this.session.user ? [['Abmelden', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); }]] : [])] },
-      { l: 'Artikel', items: [['Artikelübersicht', () => this.go('artikel')], ['Neuer Artikel', () => editRecord('artikel', null)], '-', ['Warengruppen', () => Views.tabelleDialog('warengruppen')], ['Hersteller', () => Views.tabelleDialog('hersteller')], ['Einheiten', () => Views.tabelleDialog('einheiten')]] },
-      { l: 'Stammdaten', items: [...NAV[0].items.map(([k, , l]) => [l, () => this.go(k)]), '-', ['Zahlungsbedingungen', () => Views.tabelleDialog('zahlungsbedingungen')], ['Stundenverrechnungssätze', () => Views.tabelleDialog('kostensaetze')], ['Textbausteine', () => Views.tabelleDialog('textbausteine')], ['Einleitungs-/Schlusstexte', () => Views.tabelleDialog('drucktexte')], ['Auftragsarten', () => Views.tabelleDialog('auftragsarten')], '-', ['Benutzer / Mitarbeiter', () => Views.tabelleDialog('benutzer')], ['Einstellungen', () => this.go('einstellungen')]] },
-      { l: 'Büro', items: NAV[1].items.map(([k, , l]) => [l, () => this.go(k)]) },
-      { l: 'Einkauf', items: NAV[2].items.map(([k, , l]) => [l, () => this.go(k)]) },
-      { l: 'Verkauf', items: [...NAV[3].items.map(([k, , l]) => [l, () => this.go(k)]), '-', ['Neues Angebot', () => Vorgang.open('angebot')], ['Neuer Auftrag', () => Vorgang.open('auftrag')], ['Neue Rechnung', () => Vorgang.open('rechnung')], ['Neue Rechnungskorrektur / Gutschrift', () => Vorgang.open('korrektur')], '-', ['Rechnungen als Stapel drucken …', () => Vorgang.stapeldruck()]] },
-      { l: 'Fahrzeughandel', items: NAV[4].items.map(([k, , l]) => [l, () => this.go(k)]) },
-      { l: 'Finanzen', items: NAV[5].items.map(([k, , l]) => [l, () => this.go(k)]) },
-      { l: 'Auswertung', items: NAV[6].items.map(([k, , l]) => [l, () => this.go(k)]) },
+      { l: 'OpenWerkstatt', items: [['Übersicht', () => this.go('start')], ['Mandant wechseln …', () => mandantenDialog()], '-', ['Daten sichern …', () => this.go('sicherung'), 'Einstellungen'], ['Daten wiederherstellen …', () => this.go('sicherung'), 'Einstellungen'], ['Daten importieren …', () => this.go('import')], ['Datenimport (CSV, DATANORM) …', () => this.go('datenimport')], '-', { sub: 'Sprache / Language', items: this.langMenu() }, ['Darstellung …', () => this.darstellung()], '-', ...(this.session.user ? [['Abmelden', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); }]] : [])] },
+      { l: 'Artikel', items: [['Artikelübersicht', () => this.go('artikel'), 'Artikel'], ['Neuer Artikel', () => editRecord('artikel', null), 'Artikel|erstellen'], '-', ['Warengruppen', () => Views.tabelleDialog('warengruppen')], ['Hersteller', () => Views.tabelleDialog('hersteller')], ['Einheiten', () => Views.tabelleDialog('einheiten')]] },
+      { l: 'Stammdaten', items: [...nav(0), '-', ['Zahlungsbedingungen', () => Views.tabelleDialog('zahlungsbedingungen')], ['Stundenverrechnungssätze', () => Views.tabelleDialog('kostensaetze')], ['Textbausteine', () => Views.tabelleDialog('textbausteine')], ['Einleitungs-/Schlusstexte', () => Views.tabelleDialog('drucktexte')], ['Auftragsarten', () => Views.tabelleDialog('auftragsarten')], '-', ['Benutzer / Mitarbeiter', () => Views.tabelleDialog('benutzer'), 'Benutzer'], ['Einstellungen', () => this.go('einstellungen'), 'Einstellungen']] },
+      { l: 'Büro', items: nav(1) },
+      { l: 'Einkauf', items: nav(2) },
+      { l: 'Verkauf', items: [...nav(3), '-', ['Neues Angebot', () => Vorgang.open('angebot'), 'Angebote|erstellen'], ['Neuer Auftrag', () => Vorgang.open('auftrag'), 'Aufträge|erstellen'], ['Neue Rechnung', () => Vorgang.open('rechnung'), 'Rechnungen|erstellen'], ['Neue Rechnungskorrektur / Gutschrift', () => Vorgang.open('korrektur'), 'Rechnungskorrekturen|erstellen'], '-', ['Rechnungen als Stapel drucken …', () => Vorgang.stapeldruck(), 'Rechnungen']] },
+      { l: 'Fahrzeughandel', items: nav(4) },
+      { l: 'Finanzen', items: nav(5) },
+      { l: 'Auswertung', items: nav(6) },
       { l: 'Hilfe', items: [['Handbuch (F1)', () => this.handbuch()], ['Tastenkürzel', () => this.help()], '-', ['Über OpenWerkstatt', () => this.about()]] },
     ];
     const host = $('#menus'); host.innerHTML = '';
     let openMenu = null;
     for (const m of M) {
+      m.items = m.items.filter(it => !this.denied(it[2])).filter((it, i, a) => it !== '-' || (i && a[i - 1] !== '-' && i < a.length - 1));
+      if (!m.items.length) continue;
       const item = it => it === '-' ? h('hr')
         : it.sub ? h('div', { class: 'menu-sub' }, h('button', null, it.sub, h('span', { style: { marginLeft: 'auto' } }, '▸')), h('div', { class: 'menu-list' }, it.items.map(item)))
         : h('button', { onclick: () => { close(); it[1](); } }, it[0]);
@@ -187,7 +192,7 @@ const App = {
   buildQuick() {
     const q = $('#quickbar'); q.innerHTML = '';
     const hidden = Pref.get('quick.hidden', []);
-    const groups = QUICK.map(g => g.filter(([k]) => !hidden.includes(k))).filter(g => g.length);
+    const groups = QUICK.map(g => g.filter(([k]) => !hidden.includes(k) && !this.denied(QUICK_RECHT[k]))).filter(g => g.length);
     const row = h('div', { class: 'qrow' });
     groups.forEach((g, i) => {
       if (i) row.append(h('span', { class: 'qsep' }));
