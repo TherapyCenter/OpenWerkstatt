@@ -62,13 +62,86 @@ const ICONS = (() => {
     auge: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     augeZu: '<path d="M10.6 5.6A9.5 9.5 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 5.4-1.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>',
     waehrung: '<circle cx="9" cy="9" r="6"/><path d="M15.4 9.6a6 6 0 1 1-5.8 5.8"/><path d="M9 6.5v5M7.5 8h2.5"/>',
+    drucken: '<path d="M7 8V3h10v5M7 17H4.5A1.5 1.5 0 0 1 3 15.500v-6A1.5 1.5 0 0 1 4.5 8h15A1.5 1.5 0 0 1 21 9.500v6a1.5 1.5 0 0 1-1.5 1.500H17"/><path d="M7 14h10v7H7z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    haken: '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
+    kreuz: '<path d="m6.5 6.5 11 11M17.5 6.500l-11 11"/>',
+    loeschen: '<path d="M4 6.500h16M9.5 6.500V4h5v2.500M6 6.5 7 20.500h10l1-14"/><path d="M10 10.500v6M14 10.500v6"/>',
+    bearbeiten: '<path d="m4 20 1-4.500L16.5 4a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.500L8.5 19z"/><path d="m14.5 6 3.5 3.5"/>',
+    suche: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+    ordner: '<path d="M3 19V5.500A1.5 1.5 0 0 1 4.5 4H9l2.5 3h8A1.5 1.5 0 0 1 21 8.500V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+    senden: '<path d="M12 15.500V4M7.5 8.5 12 4l4.5 4.5"/>' + tray,
+    neuladen: '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20.5 3v4.500H16"/>',
+    schluessel: '<circle cx="8" cy="15.5" r="4.5"/><path d="M11.5 12.5 20 4M16.5 7.500l3 3"/>',
+    verknuepfen: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>',
+    datei: file,
+    klammer: '<path d="M19 11.5 11.5 19a4.5 4.5 0 0 1-6.4-6.400l8-8a3 3 0 0 1 4.3 4.300l-8 8a1.5 1.5 0 0 1-2.2-2.200l7-7"/>',
+    kopie: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.500A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.500v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+    zurueck: '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.500h10a5.5 5.5 0 0 1 0 11h-3"/>',
+    pfeil: '<path d="M4 12h16M14 6l6 6-6 6"/>',
+    pfeilHoch: '<path d="M12 20V4M6 10l6-6 6 6"/>',
+    links: '<path d="m14.5 6-6 6 6 6"/>',
+    rechts: '<path d="m9.5 6 6 6-6 6"/>',
+    hochRunter: '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>',
+    extern: '<path d="M13 4h7v7M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    schere: '<circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.5 8 20 17.500M8.5 16 20 6.5"/>',
+    schloss: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/>',
+    schlossOffen: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 7.5-2"/>',
+    telefon: '<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.500h3"/>',
+    chat: '<path d="M20.5 11.500a8 8 0 0 1-11.7 7.100L4 20l1.4-4.500A8 8 0 1 1 20.5 11.500z"/>',
+    papierflieger: '<path d="M21 3 3 10.500l6.5 2.500L12 20.500z"/><path d="m9.5 13 4-4"/>',
+    firma: '<path d="M4 21V4.500A1.5 1.5 0 0 1 5.5 3h8A1.5 1.5 0 0 1 15 4.500V21M15 9h3.500A1.5 1.5 0 0 1 20 10.500V21M2.5 21h19"/><path d="M8 7.500h3M8 11.500h3M8 15.500h3"/>',
+    etikett: '<path d="M12.5 3.500H20a.5.5 0 0 1 .5.5v7.500l-9 9-8-8z"/><path d="M16.5 7.500h.01"/>',
+    bild: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17.5 5.5-5 3.5 3 3-2.5 4.5 4"/>',
+    rechner: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 11.500h.01M12 11.500h.01M15.5 11.500h.01M8.5 16.500h.01M12 16.500h.01M15.5 16.500h.01"/>',
+    kreislauf: '<path d="M4 11V9.500A2.5 2.5 0 0 1 6.5 7H20M16.5 3.5 20 7l-3.5 3.5"/><path d="M20 13v1.500a2.5 2.5 0 0 1-2.5 2.500H4M7.5 20.5 4 17l3.5-3.5"/>',
+    korb: '<path d="M3 9.500h18l-2 10.500H5z"/><path d="m8 9.5 3-6M16 9.500l-3-6"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.5-1.3.3-2.3 1.7-2.3H17a4 4 0 0 0 4-4C21 7 17 3 12 3z"/><path d="M7.5 12.5h.01M9.5 8h.01M14.5 7.5h.01M17.5 11h.01"/>',
     anpassen: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   };
 })();
 
+// Symbols used in button labels and menu entries -> line icon. Unknown symbols stay as they are.
+const SYMBOLE = {
+  '⬇': 'import', '📥': 'import', '📤': 'senden', '⬆': 'pfeilHoch', '🖨': 'drucken', '➕': 'plus', '➖': 'minus', '✔': 'haken', '✅': 'aufgaben', '✖': 'kreuz', '🗑': 'loeschen', '✏': 'bearbeiten',
+  '💶': 'zahlungen', '💰': 'waehrung', '🧾': 'erechnung', '✉': 'brief', '📧': 'brief', '🔍': 'suche', '💾': 'sicherung', '🧮': 'rechner', '📋': 'inventur', '📦': 'artikel', '📂': 'ordner', '🗂': 'ordner', '🗄': 'ordner',
+  '🛠': 'auftrag', '🔧': 'arbeitswert', '⚠': 'mahnung', '🔄': 'neuladen', '↻': 'neuladen', '🔁': 'kreislauf', '♻': 'kreislauf', '👤': 'kunde', '👥': 'kunde', '🚗': 'fahrzeug', '🚙': 'fahrzeug', '🚚': 'lieferant', '📝': 'angebot', '📃': 'lieferschein',
+  '📄': 'datei', '🔑': 'schluessel', '🔐': 'schloss', '🔒': 'schloss', '🔓': 'schlossOffen', '🔗': 'verknuepfen', '🔌': 'datenimport', '⚙': 'einstellungen', '⭕': 'reifen', '↩': 'zurueck', '✂': 'schere', '📎': 'klammer', '⧉': 'kopie',
+  '📱': 'telefon', '🟢': 'chat', '✈': 'papierflieger', '🤝': 'kaufvertrag', '🔔': 'termine', '👁': 'auge', '➡': 'pfeil', '🏦': 'zahlungen', '🏬': 'lager', '↗': 'extern', '🏢': 'firma', '🏷': 'etikett', '↕': 'hochRunter',
+  '◀': 'links', '▶': 'rechts', '🖼': 'bild', '🧺': 'korb', '🧴': 'artikel', '🧪': 'suche', '🎨': 'palette',
+};
+const SYMBOL_RE = new RegExp('^\\s*(' + Object.keys(SYMBOLE).join('|') + ')\\uFE0F?\\s*', 'u');
+// 'label with a leading symbol' -> [icon, text node]; null if there is no known symbol
+function iconText(s) {
+  const m = SYMBOL_RE.exec(s);
+  if (!m) return null;
+  const rest = s.slice(m[0].length);
+  const sym = icon(SYMBOLE[m[1]]);
+  if (rest) return [sym, document.createTextNode(rest)];
+  sym.classList.add('solo');   // a button without text always keeps its symbol
+  return [sym];
+}
+
+// Coloured symbols (set "bunt") and tile colours (set "kacheln": 1 people, 2 vehicles, 3 goods and work, 4 documents, 5 money, 6 warnings)
+const EMOJI = {};
+for (const [sym, name] of Object.entries(SYMBOLE)) EMOJI[name] ??= sym;
+Object.assign(EMOJI, { start: '🏠', kundeNeu: '👤', fahrzeugNeu: '🚗', kalender: '📅', aufgaben: '✅', zeiterfassung: '🕒', stempeluhr: '⏱️', eingang: '📥', lager: '🏬', lagerbewegung: '🔁', inventur: '📋', rechnung: '🧾', korrektur: '↩️', kasse: '🛒',
+  fahrzeuglager: '🏘️', statistik: '📊', kassenbuch: '📒', zahlungen: '💶', op: '⏳', rechnungsliste: '📑', mahnung: '⚠️', fibu: '📤', termine: '🔔', umsatz: '📈', serienbriefe: '📨', leistungsgrad: '🎯', augeZu: '🙈', waehrung: '💱', anpassen: '🎛️',
+  brief: '✉️', auftrag: '🛠️', arbeitswert: '🔧', import: '📥', lieferschein: '📃', angebot: '📝', bearbeiten: '✏️', loeschen: '🗑️', einstellungen: '⚙️', drucken: '🖨️' });
+const FARBGRUPPE = {};
+[['kunde', 'kundeNeu', 'lieferant', 'firma', 'chat', 'telefon'], ['fahrzeug', 'fahrzeugNeu', 'fahrzeuglager', 'reifen', 'kaufvertrag', 'kalender', 'termine', 'stempeluhr', 'zeiterfassung'],
+  ['artikel', 'arbeitswert', 'lager', 'lagerbewegung', 'inventur', 'auftrag', 'aufgaben', 'korb', 'leistungsgrad'], ['angebot', 'lieferschein', 'rechnung', 'erechnung', 'brief', 'serienbriefe', 'rechnungsliste', 'datei', 'eingang'],
+  ['kasse', 'kassenbuch', 'zahlungen', 'umsatz', 'statistik', 'waehrung', 'fibu', 'plus', 'haken'], ['op', 'mahnung', 'korrektur', 'loeschen', 'kreuz', 'minus']].forEach((l, i) => l.forEach(n => { FARBGRUPPE[n] = i + 1; }));
+
 function icon(name) {
   const s = document.createElement('span');
   s.className = 'ico';
-  if (ICONS[name]) s.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  if (!ICONS[name]) return s;
+  if (EMOJI[name]) s.dataset.em = EMOJI[name];
+  if (FARBGRUPPE[name]) s.dataset.k = FARBGRUPPE[name];
+  // closed shapes get the class "f": the two-tone set fills them
+  const shapes = ICONS[name].replace(/<(rect|circle)/g, '<$1 class="f"').replace(/<path(?= d="[^"]*z")/g, '<path class="f"');
+  s.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
   return s;
 }

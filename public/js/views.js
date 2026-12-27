@@ -121,7 +121,7 @@ Views.start = async (main) => {
         card('Umsatz aktueller Monat (netto)', A.betrag(d.umsatzMonat.n), `${d.umsatzMonat.c} Rechnungen`, () => App.go('umsatz')),
         card('Umsatz aktuelles Jahr (netto)', A.betrag(d.umsatzJahr.n), `${d.umsatzJahr.c} Rechnungen`, () => App.go('umsatz')),
         card('Offene Posten', A.betrag(d.offen.summe), `${d.offen.anzahl} Rechnungen · überfällig ${A.betrag(d.offen.ueberfaellig)}`, () => App.go('op')),
-        card('HU fällig (nächste 31 Tage)', d.huFaellig, 'Fahrzeuge', () => App.go('termine')),
+        card('HU fällig (aktueller Monat)', d.huFaellig, 'Fahrzeuge', () => App.go('termine')),
         card('Reifen eingelagert', d.reifenEingelagert, 'Einlagerungen', () => App.go('reifen')),
         card('Datenbestand', d.zaehler.kunden.toLocaleString(LOCALE) + ' Kunden', `${d.zaehler.fahrzeuge.toLocaleString(LOCALE)} Fahrzeuge · ${d.zaehler.rechnungen.toLocaleString(LOCALE)} Rechnungen`)),
       kursHinweis,
@@ -469,10 +469,10 @@ Views.umsatz = async (main) => {
     const W = 720, H = 220, bw = W / 12;
     const svg = `<svg viewBox="0 0 ${W} ${H + 24}" class="chart" role="img" aria-label="Umsatz je Monat">${m.map((x, i) => {
       const hh = x.netto / max * H, hv = vj[i] / max * H;
-      return `<rect x="${i * bw + bw * 0.14}" y="${H - hv}" width="${bw * 0.3}" height="${hv}" fill="#9fb7d6"><title>${jahr - 1}: ${fmt.money(vj[i])}</title></rect>
-        <rect x="${i * bw + bw * 0.46}" y="${H - hh}" width="${bw * 0.4}" height="${hh}" fill="#2f7fe0" rx="2"><title>${months[i]} ${jahr}: ${fmt.money(x.netto)}</title></rect>
-        <text x="${i * bw + bw / 2}" y="${H + 16}" text-anchor="middle" font-size="11" fill="currentColor">${months[i]}</text>`;
-    }).join('')}<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#999"/></svg>`;
+      return `<rect x="${i * bw + bw * 0.14}" y="${H - hv}" width="${bw * 0.3}" height="${hv}" class="vj" rx="2"><title>${jahr - 1}: ${fmt.money(vj[i])}</title></rect>
+        <rect x="${i * bw + bw * 0.46}" y="${H - hh}" width="${bw * 0.4}" height="${hh}" class="akt" rx="2"><title>${months[i]} ${jahr}: ${fmt.money(x.netto)}</title></rect>
+        <text x="${i * bw + bw / 2}" y="${H + 16}" text-anchor="middle" font-size="11">${months[i]}</text>`;
+    }).join('')}<line x1="0" y1="${H}" x2="${W}" y2="${H}"/></svg>`;
     const sum = k => r2(m.reduce((s, x) => s + (x[k] || 0), 0));
     body.innerHTML = '';
     body.append(
@@ -663,13 +663,11 @@ Views.einstellungen = async (main) => {
       })(),
       h('div', { class: 'fld hint' }, 'Dabei wird nur die Versionsnummer des neuesten Release bei GitHub abgefragt. Es werden keine Daten aus OpenWerkstatt übertragen. Ein Update wird nie automatisch installiert.')),
     grp('Anmeldung', ob('Anmeldung','Anmeldung mit Benutzername/Passwort erforderlich'), h('div', { class: 'hint fld' }, 'Benutzer unter Einstellungen → Benutzer anlegen und dort "Anmeldung erlaubt" setzen.')),
-    grp('Darstellung', h('label', { class: 'fld' }, h('span', null, 'Farbschema'), (() => { const x = h('select', { onchange: () => App.setTheme(x.value) }, [['auto', 'automatisch'], ['light', 'hell'], ['dark', 'dunkel']].map(([v, l]) => h('option', { value: v, selected: Pref.get('theme', 'auto') === v }, l))); return x; })()),
-      h('label', { class: 'fld' }, h('span', null, 'Farbe'), (() => { const x = h('select', { onchange: () => App.setFarbe(x.value) }, [['blau', 'Blau'], ['gruen', 'Grün'], ['graphit', 'Graphit'], ['bordeaux', 'Bordeaux']].map(([v, l]) => h('option', { value: v, selected: Pref.get('farbe', 'blau') === v }, l))); return x; })()),
-      h('div', { class: 'fld hint' }, 'Farbschema und Farbe gelten nur für diesen Arbeitsplatz bzw. Browser. So lassen sich z. B. Mandanten oder Arbeitsplätze farblich unterscheiden.')),
     grp('Sprache / Language / Idioma',
       h('label', { class: 'fld' }, h('span', null, 'Sprache der Oberfläche'), (() => { const x = h('select', { onchange: () => App.setLang(x.value) }, Object.entries(I18N.UI_LANGS).map(([v, l]) => h('option', { value: v, selected: I18N.lang === v }, raw(l.name)))); return x; })()),
       h('label', { class: 'fld' }, h('span', null, 'Sprache der Belege (Rechnungen, PDF, Druck, E-Mail)'), (() => { const x = h('select', { onchange: () => { changes.sw['beleg.sprache'] = x.value; } }, Object.entries(I18N.LANGS).map(([v, l]) => h('option', { value: v, selected: (s.sw['beleg.sprache'] || 'de') === v }, raw(l.name)))); return x; })()),
       h('div', { class: 'fld hint' }, 'Die Oberfläche gilt nur für diesen Arbeitsplatz. Die Sprache der Belege gilt für den ganzen Mandanten. Gesetzliche Angaben (z. B. § 19 UStG) werden mit übersetzt, die Rechtslage bleibt die deutsche.')))));
+  addTab('Darstellung', p => p.append(App.darstellungAuswahl()));
   addTab('E-Mail', p => p.append(h('div', { class: 'groups' },
     grp('Versandart',
       (() => { const x = h('select', null, [['smtp', 'Direkt aus OpenWerkstatt senden (SMTP)'], ['programm', 'An Mailprogramm übergeben (z. B. Thunderbird)']].map(([k, l]) => h('option', { value: k, selected: (s.sw['mail.versand'] || 'smtp') === k }, l))); x.addEventListener('change', () => { changes.sw['mail.versand'] = x.value; }); return fld('E-Mails versenden', x); })(),

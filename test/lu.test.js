@@ -16,6 +16,12 @@ const G = require('../server/api/generic');
 const NIF = require('../public/js/nif.js');
 const PP = require('../server/peppol');
 
+// the documents of these tests are dated today
+const [JAHR, M] = L.today().split('-');
+const Q = Math.ceil(M / 3);
+const bereich = (a, b) => ({ von: `${JAHR}-${String(a).padStart(2, '0')}-01`, bis: `${JAHR}-${String(b).padStart(2, '0')}-${new Date(JAHR, b, 0).getDate()}` });
+const QUARTAL = bereich(Q * 3 - 2, Q * 3), MONAT = bereich(Number(M), Number(M));
+
 test('VAT number', () => {
   assert.deepStrictEqual(NIF.luTva('LU 1502 7442'), { ok: true, nr: '15027442', tva: 'LU15027442' });
   assert.ok(!NIF.luTva('LU15027443').ok);
@@ -70,19 +76,19 @@ test('VAT return by eCDF fields and XML', () => {
   assert.strictEqual(f['012'], 510); assert.strictEqual(f['021'], 300); assert.strictEqual(f['022'], 210);
   assert.strictEqual(f['022'], f['037'], 'taxable turnover = breakdown of the bases');
   assert.strictEqual(f['046'], 34.2); assert.strictEqual(f['105'], 34.2);
-  assert.throws(() => T.xml({ von: '2026-10-01', bis: '2026-12-31' }), /Präfix/);
+  assert.throws(() => T.xml(QUARTAL), /Präfix/);
   L.setSw('lu.ecdf.prefix', 'ABC123'); L.setSw('lu.matricule', '20261234567');
-  const x = T.xml({ von: '2026-10-01', bis: '2026-12-31' });
+  const x = T.xml(QUARTAL);
   const s = x.buffer.toString('utf8');
   assert.match(x.filename, /^ABC123X\d{8}T\d{6}01\.xml$/);
-  assert.match(s, /<Declaration type="TVA_DECT" model="1" language="DE"><Year>2026<\/Year><Period>4<\/Period>/);
+  assert.ok(s.includes(`<Declaration type="TVA_DECT" model="1" language="DE"><Year>${JAHR}</Year><Period>${Q}</Period>`));
   assert.match(s, /<NumericField id="701">160,00<\/NumericField>/);
   assert.match(s, /<NumericField id="012">510,00<\/NumericField>/, 'field numbers as printed, with the leading zero');
   assert.ok(!/id="12"/.test(s));
   assert.match(s, /<VATNbr>15027442<\/VATNbr>/);
   // annual return TVA_DECA over the calendar year
-  const a = T.xml({ jahr: '2026' }).buffer.toString('utf8');
-  assert.match(a, /<Declaration type="TVA_DECA" model="1" language="DE"><Year>2026<\/Year><Period>1<\/Period>/);
+  const a = T.xml({ jahr: JAHR }).buffer.toString('utf8');
+  assert.ok(a.includes(`<Declaration type="TVA_DECA" model="1" language="DE"><Year>${JAHR}</Year><Period>1</Period>`));
   assert.match(a, /<NumericField id="022">210,00<\/NumericField>/);
 });
 
@@ -95,8 +101,8 @@ test('recapitulative statement: goods and services per customer', () => {
   assert.deepStrictEqual(r.waren, [{ land: 'BE', nummer: '0417497106', betrag: 250 }]);
   assert.deepStrictEqual(r.dienste, [{ land: 'AT', nummer: 'U13585627', betrag: 300 }]);
   L.setSw('lu.periode', 'mois');
-  const s = T.xmlZm({ von: '2026-11-01', bis: '2026-11-30' }).buffer.toString('utf8');
-  assert.match(s, /<Declaration type="TVA_LICM" model="1" language="DE"><Year>2026<\/Year><Period>11<\/Period><FormData><NumericField id="04">250,00<\/NumericField><NumericField id="08">0,00<\/NumericField><NumericField id="16">0,00<\/NumericField><Table><Line num="1"><TextField id="01">BE<\/TextField><TextField id="02">0417497106<\/TextField><NumericField id="03">250,00<\/NumericField><\/Line><\/Table>/);
+  const s = T.xmlZm(MONAT).buffer.toString('utf8');
+  assert.match(s, new RegExp(String.raw`<Declaration type="TVA_LICM" model="1" language="DE"><Year>${JAHR}<\/Year><Period>${Number(M)}<\/Period><FormData><NumericField id="04">250,00<\/NumericField><NumericField id="08">0,00<\/NumericField><NumericField id="16">0,00<\/NumericField><Table><Line num="1"><TextField id="01">BE<\/TextField><TextField id="02">0417497106<\/TextField><NumericField id="03">250,00<\/NumericField><\/Line><\/Table>`));
   assert.match(s, /<Declaration type="TVA_PSIM"[^>]*>.*<NumericField id="04">300,00<\/NumericField><NumericField id="16">0,00<\/NumericField><Table><Line num="1"><TextField id="01">AT<\/TextField><TextField id="02">U13585627<\/TextField>/);
   assert.throws(() => T.xmlZm({ von: '2020-01-01', bis: '2020-01-31' }), /keine Zusammenfassende Meldung/);
   L.setSw('lu.periode', 'trimestre');

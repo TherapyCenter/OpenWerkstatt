@@ -156,7 +156,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18
     <div class="kicker">Invoicing &amp; POS for auto repair shops · use, setup, operation</div>
     <h1>OpenWerkstatt Handbook</h1>
     <p>Everything you need to know about installing and setting up OpenWerkstatt, daily work, sending email, updates and backups.</p>
-    <div class="meta"><span>Version <b>2.1.0</b></span><span>As of <b>November 2026</b></span><span>Windows · macOS · Linux · Tablet</span><span><a href="handbuch.html" hreflang="de">Deutsch</a> · <a href="handbook-es.html" hreflang="es">Español</a></span></div>
+    <div class="meta"><span>Version <b>3.0.0</b></span><span>As of <b>December 2026</b></span><span>Windows · macOS · Linux · Tablet</span><span><a href="handbuch.html" hreflang="de">Deutsch</a> · <a href="handbook-es.html" hreflang="es">Español</a></span></div>
   </header>
 
   <nav class="toc" aria-label="Contents">
@@ -207,7 +207,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18
 
       <h3>Windows 10 / 11 (64 bit)</h3>
       <ol class="steps">
-        <li><div><strong>Run <code>OpenWerkstatt-Setup-2.1.0.exe</code>.</strong><span>Node.js is included in the installer, nothing else needs to be installed.</span></div></li>
+        <li><div><strong>Run <code>OpenWerkstatt-Setup-3.0.0.exe</code>.</strong><span>Node.js is included in the installer, nothing else needs to be installed.</span></div></li>
         <li><div><strong>Choose the installation type.</strong><span><em>For all users</em> (default, needs administrator rights) installs to <code>C:\Program Files\OpenWerkstatt</code>. <em>Only for me</em> needs no administrator rights and installs into the user profile.</span></div></li>
         <li><div><strong>Choose options.</strong><span>Desktop shortcut and, for network mode, the firewall rule (only when installing for all users).</span></div></li>
         <li><div><strong>Start:</strong><span>Start menu <span class="path">OpenWerkstatt</span>. The console window opens, and the browser opens <code>http://127.0.0.1:3700</code>.</span></div></li>
@@ -263,9 +263,9 @@ loginctl enable-linger "$USER"</code></pre></div>
       <h3>Container (Docker / Podman)</h3>
       <p>For Linux servers, NAS systems, Raspberry Pi or Macs, OpenWerkstatt also runs in a container. The image includes Node.js and runs on x86_64 and ARM64. The OpenWerkstatt folder contains a <code>Dockerfile</code> and a <code>compose.yaml</code> for this.</p>
       <div class="codeblock"><pre><code># Podman (for Docker replace podman with docker)
-podman build -t openwerkstatt:2.1.0 .
+podman build -t openwerkstatt:3.0.0 .
 podman run -d --name openwerkstatt --restart unless-stopped \
-  -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:2.1.0
+  -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.0
 
 # or with Compose
 docker compose up -d --build</code></pre></div>
@@ -358,6 +358,14 @@ docker compose up -d --build</code></pre></div>
       <div class="note warn"><strong>7-Zip backups</strong><span>Newer KFZ-Faktura versions pack the <code>.kfz</code> file in 7-Zip format. In that case unpack the file with 7-Zip and upload <code>db\DB1.bak</code>.</span></div>
       <h3>CSV and DATANORM</h3>
       <p>The import assistant takes over customers, vehicles, articles, labour items and suppliers from CSV files. Columns are mapped to OpenWerkstatt fields, and the mapping can be saved as a template. Article data from wholesalers comes via DATANORM 4/5.</p>
+      <h3 id="kba">Updating the KBA vehicle data (HSN/TSN)</h3>
+      <p>The vehicle lookup fills in make, model, power, engine capacity and fuel from the German type codes. The Kraftfahrt-Bundesamt publishes the data as PDF several times a year. OpenWerkstatt may not include it, because the KBA permits distribution only with its consent. You therefore read it in yourself:</p>
+      <ol>
+        <li>Open <span class="path">OpenWerkstatt → Data import</span> and choose the import type <i>KBA vehicle data (HSN/TSN)</i>.</li>
+        <li><i>Open KBA page</i> and download the directories SV 4.1 to SV 4.5 as PDF. For passenger cars <a href="https://www.kba.de/DE/Themen/Typgenehmigung/CoC_Daten_Fahrzeugtypdaten/Veroeffentlichungen/veroeffentlichungen_node.html">SV 4.2</a> is sufficient.</li>
+        <li>Select all files at once with <i>Read in PDF files</i>.</li>
+      </ol>
+      <p>New codes are added, technical data is updated, existing model names are kept. The table shows the edition of each directory. After importing from KFZ-Faktura again, please read in the directories once more.</p>
       <h3>Moving to another computer</h3>
       <p>On the old computer <span class="path">OpenWerkstatt → Back up data</span>, on the new one <span class="path">OpenWerkstatt → Restore data</span>.</p>
     </section>
@@ -403,13 +411,15 @@ docker compose up -d --build</code></pre></div>
       <p>The rates come from the European Central Bank (US dollar, pound sterling and Swiss franc, reference rate of the last banking day) and from the Bitstamp exchange (bitcoin, current rate).</p>
       <div class="note"><strong>Internet</strong><span>For the rates the OpenWerkstatt computer asks the ECB and Bitstamp, at most every three hours. No data from OpenWerkstatt is sent. OpenWerkstatt caches the rates. Without internet the last loaded rates apply. If no rates were ever loaded, the display stays in euros.</span></div>
 
-      <h3>Colours</h3>
-      <p>Under <span class="path">Settings → Defaults → Appearance</span> you set two things:</p>
+      <h3>Design, colour and symbols</h3>
+      <p>Under <span class="path">Settings → Appearance</span> or with the palette symbol at the top right you choose the look. Every choice takes effect immediately.</p>
       <ul>
-        <li><strong>Colour scheme:</strong> light, dark or automatic as in the operating system.</li>
-        <li><strong>Colour:</strong> blue (default), green, graphite or bordeaux. Each colour exists in light and dark.</li>
+        <li><strong>Design:</strong> Modern (default), Light, Classic (as up to version 2.1), Compact, Soft or High contrast.</li>
+        <li><strong>Brightness:</strong> light, dark or automatic as in the operating system.</li>
+        <li><strong>Colour:</strong> blue (default), petrol, green, olive, orange, red, bordeaux, violet, mocha or graphite. Each colour exists in light and dark.</li>
+        <li><strong>Symbols:</strong> lines (default), fine, bold, two-tone, coloured tiles, colourful symbols or text only.</li>
       </ul>
-      <p>Both apply only to the current workstation or browser. This way the register, the tablet in the workshop or a demo company can be told apart at a glance.</p>
+      <p>Everything applies only to the current workstation or browser. This way the register, the tablet in the workshop or a demo company can be told apart at a glance.</p>
 
       <h3>Language</h3>
       <p>The user interface and documents are available in German, English, Spanish, French, Italian and Dutch. There are two settings:</p>
@@ -858,7 +868,7 @@ docker compose up -d --build</code></pre></div>
       </ol>
       <h3>Rolling out without questions</h3>
       <p>For scripts or software distribution:</p>
-      <div class="codeblock"><pre><code>OpenWerkstatt-Setup-2.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></pre></div>
+      <div class="codeblock"><pre><code>OpenWerkstatt-Setup-3.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></pre></div>
       <div class="tablewrap"><table>
         <thead><tr><th>Switch</th><th>Effect</th></tr></thead>
         <tbody>
@@ -1013,7 +1023,7 @@ npm run installer:windows   # build the Windows installer</code></pre></div>
     </section>
   </main>
 
-  <footer>OpenWerkstatt 2.1.0 · © 2026 Doc · Open source under the GNU AGPL 3.0, all features free · Font in documents: Liberation Sans (SIL Open Font License) · QR code: qrcode-generator (MIT)</footer>
+  <footer>OpenWerkstatt 3.0.0 · © 2026 Doc · Open source under the GNU AGPL 3.0, all features free · Font in documents: Liberation Sans (SIL Open Font License) · QR code: qrcode-generator (MIT)</footer>
 </div>
 
 <script>

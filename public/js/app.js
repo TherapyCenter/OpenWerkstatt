@@ -1,5 +1,5 @@
 'use strict';
-/* global h, $, $$, api, LK, ENT, Views, Vorgang, editRecord, toast, showError, Pref, fmt, Win, Print, I18N, T, icon, contextMenu */
+/* global raw, h, $, $$, api, LK, ENT, Views, Vorgang, editRecord, toast, showError, Pref, fmt, Win, Print, I18N, T, icon, contextMenu, Theme */
 // Application shell: menus, navigation, quick bar, global search, routing
 
 const NAV = [
@@ -46,8 +46,6 @@ const App = {
   },
   async init() {
     this.translateStatic();
-    this.setTheme(Pref.get('theme', 'auto'), false);
-    this.setFarbe(Pref.get('farbe', 'blau'), false);
     try { this.session = await api('/api/session', { noLogin: true }); } catch (e) { showError(e); return; }
     // no language chosen on this workstation yet: use the default of the installation
     if (Pref.get('lang', null) == null && I18N.UI_LANGS[this.session.sprache] && this.session.sprache !== I18N.lang) { this.setLang(this.session.sprache); return; }
@@ -108,14 +106,24 @@ const App = {
     this.settings.sw['firma.logo'] = r.logo;
     return r.logo;
   },
-  // Colour scheme per workstation: blau (default), gruen, graphit, bordeaux
-  setFarbe(f, save = true) {
-    if (!f || f === 'blau') document.documentElement.removeAttribute('data-farbe'); else document.documentElement.setAttribute('data-farbe', f);
-    if (save) Pref.set('farbe', f);
+  // Design, colour and symbols of this workstation; every choice takes effect immediately (see theme.js)
+  darstellungAuswahl() {
+    const nr = this.dstNr = (this.dstNr || 0) + 1;   // the picker can be open twice (settings and dialog)
+    const wahl = (k, cls, vorschau) => h('div', { class: 'wahl ' + cls, role: 'radiogroup' }, Theme.WAHL[k].map(o => {
+      const r = h('input', { type: 'radio', name: 'dst-' + k + nr, value: o[0], checked: Theme.get(k) === o[0], onchange: () => Theme.set(k, o[0]) });
+      return h('label', null, r, vorschau(o), h('span', { class: 'n' }, o[1]), k === 'design' ? h('span', { class: 'hint' }, o[2]) : null);
+    }));
+    const mini = d => h('span', { class: 'mini', 'data-d': d }, h('i', { class: 'mb' }), h('i', { class: 'mn' }, h('i'), h('i'), h('i'), h('i')), h('i', { class: 'mm' }, h('i'), h('i'), h('i')));
+    return h('div', { class: 'dst' },
+      h('h4', null, 'Design'), wahl('design', 'w-design', o => mini(o[0])),
+      h('h4', null, 'Helligkeit'), wahl('theme', 'w-text', () => null),
+      h('h4', null, 'Farbe'), wahl('farbe', 'w-farbe', o => h('span', { class: 'tupf', style: { background: o[2] } })),
+      h('h4', null, 'Symbole'), wahl('symbole', 'w-symbole', o => h('span', { class: 'probe', 'data-symbole': o[0] }, o[0] === 'ohne' ? h('span', { class: 'hint' }, 'Aa') : ['kunde', 'fahrzeug', 'rechnung', 'reifen', 'kalender'].map(icon))),
+      h('p', { class: 'hint' }, 'Die Auswahl gilt sofort und nur für diesen Arbeitsplatz bzw. Browser. So lassen sich z. B. Mandanten oder Arbeitsplätze farblich unterscheiden.'));
   },
-  setTheme(t, save = true) {
-    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
-    if (save) Pref.set('theme', t);
+  darstellung() {
+    const w = Win.open({ title: 'Darstellung', width: 860, content: this.darstellungAuswahl() });
+    w.setButtons([{ label: 'Zurücksetzen', onClick: () => { for (const k of Object.keys(Theme.WAHL)) Theme.set(k, Theme.WAHL[k][0][0]); w.body.innerHTML = ''; w.body.append(this.darstellungAuswahl()); } }, '|', { label: 'Schließen', cls: 'primary', onClick: () => w.close(true) }]);
   },
   showLogin() {
     if ($('.login')) return;
@@ -133,7 +141,7 @@ const App = {
   },
   buildMenus() {
     const M = [
-      { l: 'OpenWerkstatt', items: [['Übersicht', () => this.go('start')], ['Mandant wechseln …', () => mandantenDialog()], '-', ['Daten sichern …', () => this.go('sicherung')], ['Daten wiederherstellen …', () => this.go('sicherung')], ['Daten importieren …', () => this.go('import')], ['Datenimport (CSV, DATANORM) …', () => this.go('datenimport')], '-', { sub: 'Sprache / Language', items: this.langMenu() }, '-', ...(this.session.user ? [['Abmelden', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); }]] : [])] },
+      { l: 'OpenWerkstatt', items: [['Übersicht', () => this.go('start')], ['Mandant wechseln …', () => mandantenDialog()], '-', ['Daten sichern …', () => this.go('sicherung')], ['Daten wiederherstellen …', () => this.go('sicherung')], ['Daten importieren …', () => this.go('import')], ['Datenimport (CSV, DATANORM) …', () => this.go('datenimport')], '-', { sub: 'Sprache / Language', items: this.langMenu() }, ['Darstellung …', () => this.darstellung()], '-', ...(this.session.user ? [['Abmelden', async () => { await api('/api/logout', { method: 'POST' }); location.reload(); }]] : [])] },
       { l: 'Artikel', items: [['Artikelübersicht', () => this.go('artikel')], ['Neuer Artikel', () => editRecord('artikel', null)], '-', ['Warengruppen', () => Views.tabelleDialog('warengruppen')], ['Hersteller', () => Views.tabelleDialog('hersteller')], ['Einheiten', () => Views.tabelleDialog('einheiten')]] },
       { l: 'Stammdaten', items: [...NAV[0].items.map(([k, , l]) => [l, () => this.go(k)]), '-', ['Zahlungsbedingungen', () => Views.tabelleDialog('zahlungsbedingungen')], ['Stundenverrechnungssätze', () => Views.tabelleDialog('kostensaetze')], ['Textbausteine', () => Views.tabelleDialog('textbausteine')], ['Einleitungs-/Schlusstexte', () => Views.tabelleDialog('drucktexte')], ['Auftragsarten', () => Views.tabelleDialog('auftragsarten')], '-', ['Benutzer / Mitarbeiter', () => Views.tabelleDialog('benutzer')], ['Einstellungen', () => this.go('einstellungen')]] },
       { l: 'Büro', items: NAV[1].items.map(([k, , l]) => [l, () => this.go(k)]) },
@@ -157,8 +165,9 @@ const App = {
     function close() { if (openMenu) openMenu.classList.remove('open'); openMenu = null; }
     document.addEventListener('mousedown', e => { if (openMenu && !openMenu.contains(e.target)) close(); });
     const ub = $('#userbox'); ub.innerHTML = '';
+    ub.append(h('button', { class: 'btn sm', title: 'Darstellung: Design, Farbe, Symbole', onclick: () => this.darstellung() }, '🎨'));
     ub.append(h('button', { class: 'btn sm', title: 'Einstellungen', onclick: () => this.go('einstellungen') }, '⚙'));
-    if (this.session.user) ub.append(h('span', { class: 'hint' }, '👤 ' + this.session.user.name));
+    if (this.session.user) ub.append(h('span', { class: 'hint' }, icon('kunde'), raw(this.session.user.name)));
   },
   buildNav() {
     const nav = $('#nav'); nav.innerHTML = '';
@@ -184,7 +193,7 @@ const App = {
       if (i) row.append(h('span', { class: 'qsep' }));
       for (const [, ico, l, fn] of g) row.append(h('button', { class: 'qbtn', title: l, onclick: fn }, icon(ico), h('span', { class: 'ql' }, l)));
     });
-    q.append(row, h('button', { class: 'qcfg', title: 'Leiste und Navigation anpassen', onclick: () => this.anpassen() }, icon('anpassen')));
+    q.append(row, h('button', { class: 'qcfg', title: 'Leiste und Navigation anpassen', onclick: () => this.anpassen() }, ((s) => (s.classList.add('solo'), s))(icon('anpassen'))));
     q.oncontextmenu = e => { e.preventDefault(); contextMenu(e.clientX, e.clientY, [{ label: 'Leiste und Navigation anpassen …', onClick: () => this.anpassen() }]); };
   },
   // Show or hide buttons of the quick bar and entries of the navigation (per workstation)
@@ -216,7 +225,11 @@ const App = {
   },
   buildSearch() {
     const inp = $('#gsearch'), res = $('#gsearch-res');
-    let tmr;
+    let tmr, nr = 0, stand = '';   // stand: the search text the list on screen belongs to
+    const suchen = async v => {
+      const my = ++nr;
+      try { const d = await api('/api/suche?q=' + encodeURIComponent(v)); if (my !== nr) return false; render(d); stand = v; return true; } catch (e) { if (my === nr) showError(e); return false; }
+    };
     const render = d => {
       res.innerHTML = '';
       const sec = (t, list, fn, txt) => { if (!list.length) return; res.append(h('h4', null, t)); list.forEach(r => res.append(h('div', { class: 'item', onmousedown: () => { res.classList.add('hidden'); fn(r); } }, h('span', null, txt(r)[0]), h('span', { class: 'hint' }, txt(r)[1])))); };
@@ -226,9 +239,14 @@ const App = {
       if (!res.children.length) res.append(h('div', { class: 'item hint' }, 'Keine Treffer'));
       res.classList.remove('hidden');
     };
-    inp.addEventListener('input', () => { clearTimeout(tmr); const v = inp.value.trim(); if (v.length < 2) { res.classList.add('hidden'); return; } tmr = setTimeout(async () => render(await api('/api/suche?q=' + encodeURIComponent(v))), 250); });
+    inp.addEventListener('input', () => { clearTimeout(tmr); nr++; const v = inp.value.trim(); if (v.length < 2) { res.classList.add('hidden'); return; } tmr = setTimeout(() => suchen(v), 250); });
     inp.addEventListener('blur', () => setTimeout(() => res.classList.add('hidden'), 150));
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('.item', res); if (f) f.dispatchEvent(new Event('mousedown')); } });
+    inp.addEventListener('keydown', async e => {
+      if (e.key !== 'Enter') return;
+      clearTimeout(tmr); const v = inp.value.trim();
+      if (v.length < 2 || (stand !== v && !(await suchen(v)))) return;
+      const f = $('.item', res); if (f) f.dispatchEvent(new Event('mousedown'));
+    });
     document.addEventListener('keydown', e => { if (e.key === 'f' && e.ctrlKey && !Win.top()) { e.preventDefault(); inp.focus(); } });
     document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); this.handbuch(); } });
   },

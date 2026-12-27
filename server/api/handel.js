@@ -78,12 +78,13 @@ function nachRechnung(rid) {
     }
   }
 }
-// Cancellation: sold vehicles go back into stock
+// Cancellation or deletion of an invoice: sold vehicles go back into stock, the purchase contract can be invoiced again
 function nachStorno(rid) {
   for (const v of L.db().prepare('SELECT * FROM SW_FZVERKAUF WHERE RECHNUNGID=?').all(rid)) {
     if (v.FRZTYP_VORHER > 0) umbuchen(v.FAHRID, { ziel: 'lager', frztyp: v.FRZTYP_VORHER });
     L.db().prepare('DELETE FROM SW_FZVERKAUF WHERE ID=?').run(v.ID);
   }
+  L.db().prepare('UPDATE SW_KAUFVERTRAG SET RECHNUNGID=NULL WHERE RECHNUNGID=?').run(rid);
 }
 
 function statistik(q) {

@@ -98,12 +98,14 @@ test('periodic VAT return: grids and Intervat XML', () => {
   assert.strictEqual(g['64'], 30.6, 'credit note: VAT to recover');
   assert.ok(!g['71'] && !g['72'], '54 and 64 cancel out');
   L.setSw('be.periode', 'maand');
-  const x = A.xml({ von: '2026-11-01', bis: '2026-11-30' });
+  // the documents of this test are dated today
+  const [jahr, monat] = L.today().split('-');
+  const x = A.xml({ von: `${jahr}-${monat}-01`, bis: `${jahr}-${monat}-${new Date(jahr, monat, 0).getDate()}` });
   const s = x.buffer.toString('utf8');
-  assert.match(x.filename, /^BTW_0123456749_2026_M11\.xml$/);
+  assert.strictEqual(x.filename, `BTW_0123456749_${jahr}_M${monat}.xml`);
   assert.match(s, /<ns2:VATConsignment xmlns="http:\/\/www\.minfin\.fgov\.be\/InputCommon" xmlns:ns2="http:\/\/www\.minfin\.fgov\.be\/VATConsignment" VATDeclarationsNbr="1">/);
   assert.match(s, /<VATNumber>0123456749<\/VATNumber>/);
-  assert.match(s, /<ns2:Period><ns2:Month>11<\/ns2:Month><ns2:Year>2026<\/ns2:Year><\/ns2:Period>/);
+  assert.ok(s.includes(`<ns2:Period><ns2:Month>${Number(monat)}</ns2:Month><ns2:Year>${jahr}</ns2:Year></ns2:Period>`));
   assert.match(s, /<ns2:Amount GridNumber="3">140\.00<\/ns2:Amount>/);
   L.setSw('be.periode', 'kwartaal');
   L.setSw('steuer.land', 'DE');

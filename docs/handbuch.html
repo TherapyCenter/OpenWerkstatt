@@ -156,7 +156,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18
     <div class="kicker">Invoicing &amp; POS for auto repair shops · Bedienung, Einrichtung, Betrieb</div>
     <h1>OpenWerkstatt Handbuch</h1>
     <p>Alles, was Sie für Installation, Einrichtung, die tägliche Arbeit, den E-Mail-Versand, Updates und die Datensicherung von OpenWerkstatt wissen müssen.</p>
-    <div class="meta"><span>Version <b>2.1.0</b></span><span>Stand <b>November 2026</b></span><span>Windows · macOS · Linux · Tablet</span><span><a href="handbook-en.html" hreflang="en">English</a> · <a href="handbook-es.html" hreflang="es">Español</a></span></div>
+    <div class="meta"><span>Version <b>3.0.0</b></span><span>Stand <b>Dezember 2026</b></span><span>Windows · macOS · Linux · Tablet</span><span><a href="handbook-en.html" hreflang="en">English</a> · <a href="handbook-es.html" hreflang="es">Español</a></span></div>
   </header>
 
   <nav class="toc" aria-label="Inhalt">
@@ -205,7 +205,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18
 
       <h3>Windows 10 / 11 (64 Bit)</h3>
       <ol class="steps">
-        <li><div><strong><code>OpenWerkstatt-Setup-2.1.0.exe</code> ausführen.</strong><span>Node.js ist im Installer enthalten, es muss nichts weiter installiert werden.</span></div></li>
+        <li><div><strong><code>OpenWerkstatt-Setup-3.0.0.exe</code> ausführen.</strong><span>Node.js ist im Installer enthalten, es muss nichts weiter installiert werden.</span></div></li>
         <li><div><strong>Installationsart wählen.</strong><span><em>Für alle Benutzer</em> (Standard, braucht Administratorrechte) installiert nach <code>C:\Programme\OpenWerkstatt</code>. <em>Nur für mich</em> kommt ohne Administratorrechte aus und installiert ins Benutzerprofil.</span></div></li>
         <li><div><strong>Optionen auswählen.</strong><span>Desktop-Verknüpfung und, für den Netzwerkbetrieb, die Firewall-Freigabe (nur bei Installation für alle Benutzer).</span></div></li>
         <li><div><strong>Starten:</strong><span>Startmenü <span class="path">OpenWerkstatt</span>. Es öffnen sich das Konsolenfenster und der Browser mit <code>http://127.0.0.1:3700</code>.</span></div></li>
@@ -260,9 +260,9 @@ loginctl enable-linger "$USER"</code></pre></div>
       <h3>Container (Docker / Podman)</h3>
       <p>Für Linux-Server, NAS-Systeme, Raspberry Pi oder Macs läuft OpenWerkstatt auch im Container. Das Image bringt Node.js mit und läuft auf x86_64 und ARM64. Im OpenWerkstatt-Ordner liegen dafür ein <code>Dockerfile</code> und eine <code>compose.yaml</code>.</p>
       <div class="codeblock"><pre><code># Podman (bei Docker: podman durch docker ersetzen)
-podman build -t openwerkstatt:2.1.0 .
+podman build -t openwerkstatt:3.0.0 .
 podman run -d --name openwerkstatt --restart unless-stopped \
-  -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:2.1.0
+  -p 3700:3700 -v openwerkstatt-daten:/data openwerkstatt:3.0.0
 
 # oder mit Compose
 docker compose up -d --build</code></pre></div>
@@ -354,6 +354,14 @@ docker compose up -d --build</code></pre></div>
       <div class="note warn"><strong>7-Zip-Sicherungen</strong><span>Neuere KFZ-Faktura-Versionen packen die <code>.kfz</code>-Datei im 7-Zip-Format. Dann die Datei mit 7-Zip entpacken und <code>db\DB1.bak</code> hochladen.</span></div>
       <h3>CSV und DATANORM</h3>
       <p>Der Import-Assistent übernimmt Kunden, Fahrzeuge, Artikel, Arbeitswerte und Lieferanten aus CSV-Dateien. Spalten werden den OpenWerkstatt-Feldern zugeordnet, die Zuordnung lässt sich als Vorlage speichern. Artikeldaten von Großhändlern kommen per DATANORM 4/5.</p>
+      <h3 id="kba">KBA-Fahrzeugdaten (HSN/TSN) aktualisieren</h3>
+      <p>Die Fahrzeugsuche füllt Marke, Modell, Leistung, Hubraum und Kraftstoff aus den Schlüsselnummern aus. Die Daten dazu veröffentlicht das Kraftfahrt-Bundesamt mehrmals im Jahr als PDF. OpenWerkstatt darf sie nicht mitliefern, weil das KBA die Weitergabe nur mit seiner Zustimmung erlaubt. Sie lesen sie deshalb selbst ein:</p>
+      <ol>
+        <li><span class="path">OpenWerkstatt → Datenimport</span> öffnen und als Import-Art <i>KBA-Fahrzeugdaten (HSN/TSN)</i> wählen.</li>
+        <li><i>KBA-Seite öffnen</i> und die Verzeichnisse SV 4.1 bis SV 4.5 als PDF herunterladen. Für Pkw genügt <a href="https://www.kba.de/DE/Themen/Typgenehmigung/CoC_Daten_Fahrzeugtypdaten/Veroeffentlichungen/veroeffentlichungen_node.html">SV 4.2</a>.</li>
+        <li>Mit <i>PDF-Dateien einlesen</i> alle Dateien auf einmal auswählen.</li>
+      </ol>
+      <p>Neue Schlüsselnummern kommen dazu, technische Daten werden aktualisiert, vorhandene Modellnamen bleiben. Die Tabelle zeigt den Stand jedes Verzeichnisses. Nach einem erneuten Import aus KFZ-Faktura lesen Sie die Verzeichnisse bitte noch einmal ein.</p>
       <h3>Umzug auf einen anderen Rechner</h3>
       <p>Auf dem alten Rechner <span class="path">OpenWerkstatt → Daten sichern</span>, auf dem neuen <span class="path">OpenWerkstatt → Daten wiederherstellen</span>.</p>
     </section>
@@ -399,13 +407,15 @@ docker compose up -d --build</code></pre></div>
       <p>Die Kurse kommen von der Europäischen Zentralbank (US-Dollar, Pfund und Franken, Referenzkurs des letzten Bankarbeitstags) und von der Börse Bitstamp (Bitcoin, aktueller Kurs).</p>
       <div class="note"><strong>Internet</strong><span>Für die Kurse fragt der OpenWerkstatt-Rechner die EZB und Bitstamp ab, höchstens alle drei Stunden. Dabei werden keine Daten aus OpenWerkstatt übertragen. Die Kurse speichert OpenWerkstatt zwischen. Ohne Internet gilt der zuletzt geladene Stand. Wurden noch nie Kurse geladen, bleibt die Anzeige in Euro.</span></div>
 
-      <h3>Farben</h3>
-      <p>Unter <span class="path">Einstellungen → Vorgabewerte → Darstellung</span> stellen Sie zwei Dinge ein:</p>
+      <h3>Design, Farbe und Symbole</h3>
+      <p>Unter <span class="path">Einstellungen → Darstellung</span> oder über das Palettensymbol oben rechts wählen Sie das Aussehen. Jede Auswahl gilt sofort.</p>
       <ul>
-        <li><strong>Farbschema:</strong> hell, dunkel oder automatisch wie im Betriebssystem.</li>
-        <li><strong>Farbe:</strong> Blau (Standard), Grün, Graphit oder Bordeaux. Jede Farbe gibt es hell und dunkel.</li>
+        <li><strong>Design:</strong> Modern (Standard), Hell, Klassisch (wie bis Version 2.1), Kompakt, Weich oder Hoher Kontrast.</li>
+        <li><strong>Helligkeit:</strong> hell, dunkel oder automatisch wie im Betriebssystem.</li>
+        <li><strong>Farbe:</strong> Blau (Standard), Petrol, Grün, Oliv, Orange, Rot, Bordeaux, Violett, Mokka oder Graphit. Jede Farbe gibt es hell und dunkel.</li>
+        <li><strong>Symbole:</strong> Linien (Standard), Fein, Kräftig, Zweifarbig, Farbige Kacheln, Bunte Symbole oder Nur Text.</li>
       </ul>
-      <p>Beides gilt nur für den jeweiligen Arbeitsplatz bzw. Browser. So lassen sich z. B. die Kasse, das Tablet in der Werkstatt oder ein Demo-Mandant auf einen Blick unterscheiden.</p>
+      <p>Alles gilt nur für den jeweiligen Arbeitsplatz bzw. Browser. Browser. So lassen sich z. B. die Kasse, das Tablet in der Werkstatt oder ein Demo-Mandant auf einen Blick unterscheiden.</p>
 
       <h3>Sprache</h3>
       <p>Oberfläche und Belege gibt es auf Deutsch, Englisch, Spanisch, Französisch, Italienisch und Niederländisch. Es gibt zwei Einstellungen:</p>
@@ -853,7 +863,7 @@ docker compose up -d --build</code></pre></div>
       </ol>
       <h3>Ohne Rückfragen ausrollen</h3>
       <p>Für Skripte oder Softwareverteilung:</p>
-      <div class="codeblock"><pre><code>OpenWerkstatt-Setup-2.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></pre></div>
+      <div class="codeblock"><pre><code>OpenWerkstatt-Setup-3.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></pre></div>
       <div class="tablewrap"><table>
         <thead><tr><th>Schalter</th><th>Wirkung</th></tr></thead>
         <tbody>
@@ -1007,7 +1017,7 @@ npm run installer:windows   # Windows-Installer bauen</code></pre></div>
     </section>
   </main>
 
-  <footer>OpenWerkstatt 2.1.0 · © 2026 Doc · Open Source unter der GNU AGPL 3.0, alle Funktionen kostenlos · Schrift in den Belegen: Liberation Sans (SIL Open Font License) · QR-Code: qrcode-generator (MIT)</footer>
+  <footer>OpenWerkstatt 3.0.0 · © 2026 Doc · Open Source unter der GNU AGPL 3.0, alle Funktionen kostenlos · Schrift in den Belegen: Liberation Sans (SIL Open Font License) · QR-Code: qrcode-generator (MIT)</footer>
 </div>
 
 <script>

@@ -128,7 +128,14 @@ Views.kasse = async (main) => {
   const druckeBon = async d => { await Print.kassenbon(d); if (App.setting('kasse.rechnungdrucken', '0') === '1' && d.bon.RECHNUNGID) await Vorgang.printById('rechnung', d.bon.RECHNUNGID); };
   const nachBon = async d => { lines = []; kunde = null; kundeInfo.textContent = T('Barverkauf'); st = await api('/api/kasse'); draw(); renderLetzte(); await druckeBon(d); eingabe.focus(); };
   const pruefeBediener = () => { if (st.bediener.length && !bedSel.value) { toast('Bitte zuerst den Bediener wählen.', 'err'); bedSel.focus(); return false; } return true; };
-  const bezahlen = async (zahlart, extra = {}) => {
+  // one payment at a time: a second click must not book the same sale twice
+  let zahlt = false;
+  const bezahlen = async (zahlart, extra) => {
+    if (zahlt) return;
+    zahlt = true;
+    try { await bezahlvorgang(zahlart, extra); } finally { zahlt = false; }
+  };
+  const bezahlvorgang = async (zahlart, extra = {}) => {
     if (!pruefeBediener()) return;
     let betrag = extra.betrag ?? total();
     if (!extra.rechnungid && !extra.auftragid && !lines.length) { toast('Keine Positionen erfasst.', 'err'); return; }
@@ -165,10 +172,10 @@ Views.kasse = async (main) => {
   const renderLetzte = () => { letzte.innerHTML = ''; letzte.append(h('table', { class: 'simple' }, h('tbody', null, st.letzte.map(b => h('tr', { class: 'click', onclick: async () => druckeBon(await api('/api/kasse/bon/' + b.ID)) }, h('td', null, b.BONNR), h('td', null, String(b.ZEIT).slice(11, 16)), h('td', null, b.TYP === 'Beleg' ? (b.KUNDE || '') : b.TYP), h('td', { class: 'num' }, fmt.money0(b.BRUTTO)), h('td', null, b.STORNIERT ? h('span', { class: 'badge err' }, 'storniert') : b.ZAHLART)))))); };
   const schnell = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '4px' } },
     st.schnelltasten.map(s => h('button', { class: 'btn', style: { height: '46px', whiteSpace: 'normal', lineHeight: 1.1 }, onclick: () => s.art === 'L' ? addAw(s.id) : addArtikel(s.id) }, s.label)));
-  const zahlBtn = (l, za, color) => h('button', { class: 'btn', style: { height: '56px', fontSize: '17px', fontWeight: 700, background: color, color: '#fff', borderColor: 'transparent' }, onclick: () => bezahlen(za) }, l);
+  const zahlBtn = (l, za, color) => { const b = h('button', { class: 'btn gross', onclick: () => bezahlen(za) }, l); b.style.setProperty('--f', color); return b; };
   main.append(titel('Kasse', st.autorechnung ? 'Zu jedem Kassenvorgang wird automatisch eine Rechnung erstellt.' : ''),
-    h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 330px', gap: '10px', flex: 1, minHeight: 0 } },
-      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', minHeight: 0 } },
+    h('div', { class: 'kasse' },
+      h('div', null,
         h('div', { class: 'form-row' }, h('label', { class: 'inline' }, 'Bediener', bedSel),
           h('button', { class: 'btn', onclick: async () => { const k = await pickKunde(); if (k) { kunde = k; kundeInfo.textContent = T(`Kunde: ${k.NUMMER || ''} ${kname(k)}`); } } }, '👤 Kunde wählen'), kundeInfo,
           kunde ? null : null),
@@ -180,27 +187,27 @@ Views.kasse = async (main) => {
           h('button', { class: 'btn', onclick: () => { lines.push({ POSART: 'L', BEZEICHNUNG: 'Arbeitsleistung', MENGE: 1, EINZEL: 0, MWST: 61 }); sel = lines.length - 1; draw(); } }, '➕ freier AW'),
           h('button', { class: 'btn', onclick: () => { if (lines.length && confirm(T('Alle Positionen verwerfen?'))) { lines = []; draw(); } } }, '🗑 Leeren')),
         tblWrap, st.schnelltasten.length ? schnell : h('div', { class: 'hint' }, 'Schnelltasten unter Einstellungen → Kasse anlegen.')),
-      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+      h('div', null,
         h('div', { class: 'panel' }, h('div', { class: 'pb' }, h('div', { class: 'hint' }, 'Zu zahlen'), summe, bestand)),
-        zahlBtn('BAR', 'BAR', '#2e8b3e'), zahlBtn('EC-Karte', 'EC', '#1e66c8'), zahlBtn('Kreditkarte', 'KARTE', '#5a4fb0'),
-        st.krypto ? zahlBtn('₿ Bitcoin / Lightning', 'KRYPTO', '#e8830c') : null,
+        zahlBtn('BAR', 'BAR', '#1f7a3a'), zahlBtn('EC-Karte', 'EC', '#1b5fc4'), zahlBtn('Kreditkarte', 'KARTE', '#5a4fb0'),
+        st.krypto ? zahlBtn('₿ Bitcoin / Lightning', 'KRYPTO', '#b05a00') : null,
         h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' } },
-          h('button', { class: 'btn', style: { height: '44px' }, onclick: async () => {
+          h('button', { class: 'btn mittel', onclick: async () => {
             if (!pruefeBediener()) return;
             const a = await pickRecord('auftraege', { title: 'Auftrag bezahlen', params: { filters: JSON.stringify({ status: 'offen', archiv: 'aktiv' }) } }); if (!a) return;
             const za = await dialog(`Auftrag ${a.AUFTRAGNUMMER} über ${fmt.money(a.GBRUTTO)} bezahlen`, h('div', null, 'Zahlart wählen:'), [{ label: 'Bar', cls: 'primary', value: 'BAR' }, { label: 'EC-Karte', value: 'EC' }, ...(st.krypto ? [{ label: '₿ Krypto', value: 'KRYPTO' }] : []), { label: 'Abbrechen', value: null }]);
             if (za) bezahlen(za, { auftragid: a.AUFTRAGID, betrag: a.GBRUTTO });
           } }, '🛠️ Auftrag bezahlen'),
-          h('button', { class: 'btn', style: { height: '44px' }, onclick: async () => {
+          h('button', { class: 'btn mittel', onclick: async () => {
             if (!pruefeBediener()) return;
             const op = await api('/api/finanzen/op');
             const g = miniGrid([{ f: 'RECHNUNGNUMMER', l: 'Rechnung', w: 90 }, { f: 'DATUM', l: 'Datum', w: 90, t: 'date' }, { f: 'KUNDE', l: 'Kunde', w: 220 }, { f: 'OFFEN', l: 'Offen', w: 100, t: 'money' }], op.rows.filter(r => r.OFFEN > 0), { height: 380 });
             const r = await dialog('Rechnung bezahlen', g.el, [{ label: 'Bar', cls: 'primary', value: () => g.current() && { za: 'BAR', r: g.current() } }, { label: 'EC-Karte', value: () => g.current() && { za: 'EC', r: g.current() } }, ...(st.krypto ? [{ label: '₿ Krypto', value: () => g.current() && { za: 'KRYPTO', r: g.current() } }] : []), { label: 'Abbrechen', value: null }], { width: 640 });
             if (r) bezahlen(r.za, { rechnungid: r.r.RECHNUNGID, betrag: r.r.OFFEN });
           } }, '💶 Rechnung bezahlen'),
-          h('button', { class: 'btn', style: { height: '44px' }, onclick: () => kassenBewegung('Einzahlung', bedSel.value).then(async d => { if (d) { st = await api('/api/kasse'); draw(); renderLetzte(); } }) }, '⬇ Einzahlung'),
-          h('button', { class: 'btn', style: { height: '44px' }, onclick: () => kassenBewegung('Auszahlung', bedSel.value).then(async d => { if (d) { st = await api('/api/kasse'); draw(); renderLetzte(); } }) }, '⬆ Auszahlung')),
-        h('button', { class: 'btn', style: { height: '44px' }, onclick: () => kassenVerwaltung(bedSel.value).then(async () => { st = await api('/api/kasse'); draw(); renderLetzte(); }) }, '⚙ Verwaltung (Journal, Storno, Abschluss)'),
+          h('button', { class: 'btn mittel', onclick: () => kassenBewegung('Einzahlung', bedSel.value).then(async d => { if (d) { st = await api('/api/kasse'); draw(); renderLetzte(); } }) }, '⬇ Einzahlung'),
+          h('button', { class: 'btn mittel', onclick: () => kassenBewegung('Auszahlung', bedSel.value).then(async d => { if (d) { st = await api('/api/kasse'); draw(); renderLetzte(); } }) }, '⬆ Auszahlung')),
+        h('button', { class: 'btn mittel', onclick: () => kassenVerwaltung(bedSel.value).then(async () => { st = await api('/api/kasse'); draw(); renderLetzte(); }) }, '⚙ Verwaltung (Journal, Storno, Abschluss)'),
         h('div', { class: 'panel', style: { flex: 1, minHeight: 0 } }, h('h3', null, 'Letzte Bons'), h('div', { class: 'pb' }, letzte)))));
   draw(); renderLetzte(); eingabe.focus();
   for (const w of st.kryptoWarnungen || []) toast(`Achtung: Eine abgebrochene Krypto-Zahlung über ${fmt.money(w.BETRAG)} (${fmt.datetime(w.ANGELEGT)}) wurde doch noch bezahlt. Es gibt dazu keinen Bon. Bitte prüfen und ggf. über BTCPay erstatten.`, 'err');
@@ -324,12 +331,54 @@ Views.verkaufsstatistik = async (main) => {
   await load();
 };
 
+// ================= KBA vehicle data (HSN/TSN) =================
+// The user downloads the directories from the KBA in the browser (see server/kba/index.js for the reason) and picks them here
+async function kbaImport(body) {
+  const box = h('div'), res = h('div');
+  const zeigen = async () => {
+    const s = await api('/api/kba/stand');
+    box.innerHTML = '';
+    box.append(h('table', { class: 'simple' }, h('thead', null, h('tr', null, h('th', null, 'Verzeichnis'), h('th', null, 'Inhalt'), h('th', null, 'Stand'), h('th', { class: 'num' }, 'Typen'))),
+      h('tbody', null, s.baende.map(b => h('tr', null, h('td', null, b.band), h('td', null, b.name), h('td', null, b.stand ? fmt.date(b.stand) : h('span', { class: 'hint' }, 'nicht eingelesen')), h('td', { class: 'num' }, b.typen ? b.typen.toLocaleString(LOCALE) : ''))))),
+      h('p', { class: 'hint' }, `Im Datenbestand: ${s.hersteller.toLocaleString(LOCALE)} Hersteller, ${s.typen.toLocaleString(LOCALE)} Typen.`));
+    return s;
+  };
+  const einlesen = async files => {
+    const pdfs = files.filter(f => /\.pdf$/i.test(f.name));
+    if (!pdfs.length) { toast('Bitte die PDF-Dateien des KBA wählen.', 'err'); return; }
+    btn.disabled = true; res.innerHTML = '';
+    for (const f of pdfs) {
+      const z = h('div', { class: 'note info', style: { marginTop: '6px' } }, raw(f.name), ' ', 'wird eingelesen …'); res.append(z);
+      try {
+        const r = await api('/api/kba/einlesen', { method: 'POST', body: f, headers: { 'Content-Type': 'application/pdf' } });
+        z.className = 'note ok';
+        z.textContent = T(`${r.band}, Stand ${fmt.date(r.stand)}: ${r.gelesen.toLocaleString(LOCALE)} Typen gelesen, ${r.neu.toLocaleString(LOCALE)} neu, ${r.geaendert.toLocaleString(LOCALE)} aktualisiert.`);
+      } catch (e) { z.className = 'note err'; z.textContent = `${f.name}: ${T(e.message)}`; }
+    }
+    btn.disabled = false; await zeigen();
+  };
+  const btn = h('button', { class: 'btn primary', onclick: async () => einlesen(await pickFile('.pdf,application/pdf', true)) }, '📂 PDF-Dateien einlesen');
+  const s = await zeigen();
+  const drop = h('fieldset', { class: 'grp', style: { gridColumn: '1 / -1' } }, h('legend', null, 'KBA-Fahrzeugdaten (HSN/TSN)'),
+    h('div', null, h('p', { style: { margin: '0 0 8px' } }, 'Diese Daten füllen beim Anlegen eines Fahrzeugs Marke, Modell, Leistung, Hubraum und Kraftstoff aus den Schlüsselnummern (Feld 2.1 und 2.2 im Fahrzeugschein) aus.'),
+      h('ol', { style: { margin: '0 0 12px', paddingLeft: '20px', lineHeight: 1.7 } },
+        h('li', null, 'KBA-Seite öffnen und die Verzeichnisse SV 4.1 bis SV 4.5 als PDF herunterladen. Für Pkw genügt SV 4.2.'),
+        h('li', null, 'Alle heruntergeladenen PDF-Dateien hier auswählen oder auf diesen Bereich ziehen.')),
+      h('div', { class: 'form-row' }, h('a', { class: 'btn', href: s.seite, target: '_blank', rel: 'noopener', style: { textDecoration: 'none', color: 'inherit' } }, icon('extern'), 'KBA-Seite öffnen'), btn),
+      res, h('div', { style: { margin: '12px 0 0', overflowX: 'auto' } }, box),
+      h('p', { class: 'hint', style: { margin: 0 } }, 'Das KBA gibt die Verzeichnisse mehrmals im Jahr neu heraus und erlaubt die Weitergabe nur mit seiner Zustimmung. Deshalb sind sie nicht in OpenWerkstatt enthalten. Bereits vorhandene Modellnamen bleiben beim Einlesen erhalten.')));
+  drop.addEventListener('dragover', e => e.preventDefault());
+  drop.addEventListener('drop', e => { e.preventDefault(); if (!btn.disabled) einlesen([...e.dataTransfer.files]); });
+  body.append(h('div', { class: 'groups' }, drop));
+}
+
 // ================= Data import (interfaces) =================
 Views.datenimport = async (main) => {
-  const art = h('select', null, [['kunden', 'Kunden'], ['fahrzeuge', 'Fahrzeuge'], ['artikel', 'Artikel'], ['arbeitswerte', 'Arbeitswerte'], ['lieferanten', 'Lieferanten'], ['datanorm', 'Artikel/Preise aus DATANORM 4/5']].map(([k, l]) => h('option', { value: k }, l)));
+  const art = h('select', null, [['kunden', 'Kunden'], ['fahrzeuge', 'Fahrzeuge'], ['artikel', 'Artikel'], ['arbeitswerte', 'Arbeitswerte'], ['lieferanten', 'Lieferanten'], ['datanorm', 'Artikel/Preise aus DATANORM 4/5'], ['kba', 'KBA-Fahrzeugdaten (HSN/TSN)']].map(([k, l]) => h('option', { value: k }, l)));
   const body = h('div', { class: 'view-scroll' });
   const render = async () => {
     body.innerHTML = '';
+    if (art.value === 'kba') { await kbaImport(body); return; }
     if (art.value === 'datanorm') {
       const preis = h('select', null, h('option', { value: 'auto' }, 'automatisch (lt. Preiskennzeichen)'), h('option', { value: 'vk' }, 'als Verkaufspreis'), h('option', { value: 'ek' }, 'als Einkaufspreis'));
       const auf = h('input', { type: 'text', class: 'num', value: '0' });
@@ -382,8 +431,9 @@ Views.datenimport = async (main) => {
             } catch (e) { showError(e); }
           } }, '📥 Importieren')), res)));
   };
+  if (Views.datenimport.art) { art.value = Views.datenimport.art; Views.datenimport.art = null; }
   art.addEventListener('change', render);
-  main.append(titel('Datenimport', 'Kunden, Fahrzeuge, Artikel, Arbeitswerte, Lieferanten aus CSV · Artikel aus DATANORM'), h('div', { class: 'searchbar' }, h('label', null, 'Import-Art', art)), body);
+  main.append(titel('Datenimport', 'Kunden, Fahrzeuge, Artikel, Arbeitswerte, Lieferanten aus CSV · Artikel aus DATANORM · Fahrzeugdaten des KBA'), h('div', { class: 'searchbar' }, h('label', null, 'Import-Art', art)), body);
   render();
 };
 

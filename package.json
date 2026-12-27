@@ -1,6 +1,6 @@
 {
   "name": "openwerkstatt",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "OpenWerkstatt – invoicing & point of sale for auto repair shops, runs in the browser on any platform (imports KFZ-Faktura backups)",
   "main": "server/index.js",
   "private": true,

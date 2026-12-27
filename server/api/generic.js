@@ -246,7 +246,8 @@ function kba(hsn, tsn) {
   const modelle = t ? d.prepare('SELECT MODELL, KW, HUBRAUM, TREIBSTOFF, TSN FROM MODELL WHERE HSN=? AND TSN=? LIMIT 20').all(h, t) : [];
   for (const mo of modelle) {
     const tr = mo.TREIBSTOFF ? d.prepare('SELECT BEZEICHNUNG FROM TREIBSTOFF WHERE KBAID=? OR KBAID=?').get(mo.TREIBSTOFF, String(mo.TREIBSTOFF).padStart(4, '0')) : null;
-    mo.KRAFTSTOFF = tr ? tr.BEZEICHNUNG : null;
+    // the official code list wins: the table taken over from KFZ-Faktura still uses the drive codes from before 2005 (0004 = petrol)
+    mo.KRAFTSTOFF = require('../kba').kraftstoff(mo.TREIBSTOFF) || (tr ? tr.BEZEICHNUNG : null);
   }
   return { marke: m ? m.BEZEICHNUNG : null, modelle };
 }

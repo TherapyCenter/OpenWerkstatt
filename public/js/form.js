@@ -164,18 +164,21 @@ class Form {
     }
     // HSN/TSN -> KBA vehicle data
     if (F.SCHLUESSNR1 && F.SCHLUESSNR2) {
+      // fields filled by the last lookup follow a corrected key; anything typed by hand stays
+      const auto = {};
+      const fill = (k, v) => { if (!F[k] || v == null || v === '') return; const cur = F[k].get(); if (cur && String(cur) !== String(auto[k])) return; F[k].set(v); auto[k] = F[k].get(); };
       const look = async () => {
         const hsn = F.SCHLUESSNR1.get(), tsn = F.SCHLUESSNR2.get();
         if (!hsn) return;
         const r = await api('/api/kba?' + qs({ hsn, tsn })).catch(() => null);
         if (!r) return;
-        if (r.marke && F.MARKE && !F.MARKE.get()) F.MARKE.set(r.marke);
+        if (hsn !== F.SCHLUESSNR1.get() || tsn !== F.SCHLUESSNR2.get()) return;
+        fill('MARKE', r.marke);
         if (r.modelle && r.modelle.length) {
           const m = r.modelle[0];
-          if (F.MODELL && !F.MODELL.get()) F.MODELL.set(m.MODELL);
-          if (F.KW && !F.KW.get()) { F.KW.set(m.KW); if (F.PS && !F.PS.get()) F.PS.set(Math.round(m.KW * 1.35962)); }
-          if (F.HUBRAUM && !F.HUBRAUM.get()) F.HUBRAUM.set(m.HUBRAUM);
-          if (F.KRAFTSTOFF && !F.KRAFTSTOFF.get() && m.KRAFTSTOFF) F.KRAFTSTOFF.set(m.KRAFTSTOFF);
+          fill('MODELL', m.MODELL);
+          fill('KW', m.KW || null); fill('PS', m.KW ? Math.round(m.KW * 1.35962) : null);
+          fill('HUBRAUM', m.HUBRAUM || null); fill('KRAFTSTOFF', m.KRAFTSTOFF);
           toast(`KBA: ${r.marke || ''} ${m.MODELL}`);
         }
       };
@@ -223,7 +226,7 @@ async function editRecord(entName, id, defaults = {}, opts = {}) {
   else {
     rec = { ...defaults };
     if (e.number && rec[e.number.f] == null) { try { rec[e.number.f] = (await api('/api/nextnumber/' + entName)).nr; } catch { /* ignore */ } }
-    if (entName === 'kunden') { rec.ART = rec.ART ?? 0; rec.LAND = rec.LAND || 'DE'; }
+    if (entName === 'kunden') { rec.ART = rec.ART ?? 0; rec.LAND = rec.LAND || (LK.data && LK.data.land) || 'DE'; }
     if (entName === 'reifen') { rec.EINDATUM = rec.EINDATUM || today(); rec.STATUS = 0; rec.REIFENANZAHL = rec.REIFENANZAHL ?? 4; }
     if (entName === 'kassenbuch') { rec.DATUM = today(); rec.ART = 1; }
     if (entName === 'artikel' || entName === 'arbeitswerte') rec.MWST = rec.MWST || 61;
@@ -236,7 +239,10 @@ async function editRecord(entName, id, defaults = {}, opts = {}) {
     const big = (e.form || []).length > 1;
     const w = Win.open({ title, width: big ? 980 : 640, height: big ? 680 : undefined, content: form.el, onClose: r => resolve(r || null) });
     w.beforeClose = async () => !form.isDirty || confirmDlg('Änderungen verwerfen?', { ok: 'Verwerfen', cancel: 'Zurück' });
-    const save = async (close = true) => {
+    // a second click while the first one is still being saved must not create a second record
+    let pending = null;
+    const save = (close = true) => pending || (pending = speichern(close).finally(() => { pending = null; }));
+    const speichern = async close => {
       if (!form.validate()) return null;
       try {
         const vals = form.values();

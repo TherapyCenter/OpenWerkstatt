@@ -56,7 +56,8 @@ function status() {
 function rateOf(code) { return L.mwstRates()[Number(code) || 61] ?? 0; }
 function linien(positionen) {
   const us = L.land() === 'US'; const usLaborFree = us && L.sw('us.labor.taxable', '0') !== '1';
-  return positionen.filter(p => num(p.MENGE)).map((p, i) => {
+  positionen = positionen.filter(p => num(p.MENGE));
+  return centAusgleich(positionen.map((p, i) => {
     const frei = Number(p.DURCHLAUFER) === 1 || (usLaborFree && p.POSART === 'L');
     const rate = frei ? 0 : rateOf(p.MWST);
     // US: the unit price is before sales tax, elsewhere it includes VAT
@@ -64,7 +65,24 @@ function linien(positionen) {
     const brutto = us ? L.r2(betrag * (1 + rate / 100)) : betrag;
     return { POS: i + 1, POSART: p.POSART || 'A', ARTID: p.ARTID || null, ARTNUMMER: p.ARTNUMMER || '', BEZEICHNUNG: p.BEZEICHNUNG || 'Artikel', MENGE: num(p.MENGE), EINZEL: num(p.EINZEL), RABATT: num(p.RABATT),
       MWSTSATZ: rate, MWSTCODE: frei ? 63 : (Number(p.MWST) || 61), BRUTTO: brutto, NETTO: us ? betrag : L.r2(brutto / (1 + rate / 100)), GVTYP: p.GVTYP || 'Umsatz', EK: num(p.EK), DURCHLAUFER: p.DURCHLAUFER ? 1 : 0, EINHEITID: p.EINHEITID || null };
+  }), positionen);
+}
+// The invoice rounds once per tax rate, the receipt per line. With fractional quantities both can differ by a cent, which
+// would leave the invoice open: the last line of the rate takes the difference. (US: tax on top, see bonBuchen)
+function centAusgleich(lines, positionen) {
+  if (L.land() === 'US') return lines;
+  const exakt = {}, letzte = {}, gerundet = {};
+  lines.forEach((l, i) => {
+    const p = positionen[i];
+    exakt[l.MWSTCODE] = (exakt[l.MWSTCODE] || 0) + num(p.MENGE) * num(p.EINZEL) * (1 - num(p.RABATT) / 100);
+    gerundet[l.MWSTCODE] = L.r2((gerundet[l.MWSTCODE] || 0) + l.BRUTTO); letzte[l.MWSTCODE] = l;
   });
+  for (const c of Object.keys(exakt)) aufLetzte(letzte[c], L.r2(L.r2(exakt[c]) - gerundet[c]));
+  return lines;
+}
+function aufLetzte(l, diff) {
+  if (!l || !diff) return;
+  l.BRUTTO = L.r2(l.BRUTTO + diff); l.NETTO = L.r2(l.BRUTTO / (1 + l.MWSTSATZ / 100));
 }
 function summen(lines) {
   const ust = {}; let brutto = 0, netto = 0;
@@ -108,7 +126,7 @@ async function bonBuchen(p, user, krypto) {
   const zahlart = ZAHLART_ID[p.zahlart] ? p.zahlart : 'BAR';
   const bed = bediener(p.benid);
   let kunid = Number(p.kunid) || Number(L.sw('kasse.barkunde', '0')) || null;
-  let rechnungid = null; let lines; let bezahlBetrag;
+  let rechnungid = null; let lines; let bezahlBetrag; let auftragBetrag = null;
   if (p.rechnungid) {
     const r = VG.load('rechnung', p.rechnungid);
     bezahlBetrag = p.betrag != null ? L.r2(num(p.betrag)) : r.offen;
@@ -120,7 +138,7 @@ async function bonBuchen(p, user, krypto) {
     if (p.auftragid) {
       const conv = await VG.convert('auftrag', p.auftragid, 'rechnung', 'wandeln', user);
       rechnungid = conv.id;
-      const r = VG.load('rechnung', rechnungid); kunid = r.kopf.KUNID;
+      const r = VG.load('rechnung', rechnungid); kunid = r.kopf.KUNID; auftragBetrag = r.kopf.GBRUTTO;
       pos = r.pos.filter(x => x.POSART !== 'T' && x.POSART !== 'Z').map(x => ({ ...x, EINZEL: x.VKBRUTTO, MWST: x.MWST }));
     }
     lines = linien(pos);
@@ -130,7 +148,11 @@ async function bonBuchen(p, user, krypto) {
       const s0 = summen(lines); const diff = L.r2(require('../ch').rappen(s0.brutto) - s0.brutto);
       if (diff) lines.push({ POS: lines.length + 1, POSART: 'A', ARTID: null, ARTNUMMER: '', BEZEICHNUNG: 'Rundungsdifferenz', MENGE: 1, EINZEL: diff, RABATT: 0, MWSTSATZ: 0, MWSTCODE: 63, BRUTTO: diff, NETTO: diff, GVTYP: 'Rundung', EK: 0, DURCHLAUFER: 0, EINHEITID: null });
     }
-    const s = summen(lines); bezahlBetrag = s.brutto;
+    if (auftragBetrag != null) { // order with net prices: the tax is rounded on the net total, the invoice amount counts
+      const diff = L.r2(auftragBetrag - summen(lines).brutto);
+      if (Math.abs(diff) < 0.05) aufLetzte(lines[lines.length - 1], diff);
+    }
+    const s = summen(lines); bezahlBetrag = auftragBetrag ?? s.brutto;
     // Spain: every sale is an invoice (factura simplificada or completa) with a VERI*FACTU record
     // Italy: without a certified RT the sale is documented by an (electronic) invoice
     if (!rechnungid && (L.sw('kasse.autorechnung', '1') === '1' || ES.activo() || L.land() === 'IT')) {
@@ -296,7 +318,7 @@ function dsfinvk({ von, bis }) {
     add('cashpointclosing.csv', [...H, 'Z_BUCHUNGSTAG', 'TAXONOMIE_VERSION', 'Z_START_ID', 'Z_ENDE_ID', 'NAME', 'STRASSE', 'PLZ', 'ORT', 'LAND', 'STNR', 'USTID', 'Z_SE_ZAHLUNGEN', 'Z_SE_BARZAHLUNGEN'],
       [[...zk, q(z.ZEIT.slice(0, 10)), q('2.3'), z.VON_BONID || '', z.BIS_BONID || '', q(f.FIRMENNAME), q(f.STRASSE), q(f.PLZ), q(f.ORT), q('DEU'), q(f.STEUERNR || ''), q(f.USTNR || ''), dec(z.UMSATZ_BRUTTO), dec(z.BAR_EIN + z.BAR_AUS)]]);
     add('location.csv', [...H, 'LOC_NAME', 'LOC_STRASSE', 'LOC_PLZ', 'LOC_ORT', 'LOC_LAND', 'LOC_USTID'], [[...zk, q(f.FIRMENNAME), q(f.STRASSE), q(f.PLZ), q(f.ORT), q('DEU'), q(f.USTNR || '')]]);
-    add('cashregister.csv', [...H, 'KASSE_BRAND', 'KASSE_MODELL', 'KASSE_SERIENNR', 'KASSE_SW_BRAND', 'KASSE_SW_VERSION', 'KASSE_BASISWAEH_CODE', 'KEINE_UST_ZUORDNUNG'], [[...zk, q('OpenWerkstatt'), q('PC-Kasse'), q(kid), q('OpenWerkstatt'), q('1.0'), q('EUR'), q('')]]);
+    add('cashregister.csv', [...H, 'KASSE_BRAND', 'KASSE_MODELL', 'KASSE_SERIENNR', 'KASSE_SW_BRAND', 'KASSE_SW_VERSION', 'KASSE_BASISWAEH_CODE', 'KEINE_UST_ZUORDNUNG'], [[...zk, q('OpenWerkstatt'), q('PC-Kasse'), q(kid), q('OpenWerkstatt'), q(require('../../package.json').version), q('EUR'), q('')]]);
     add('tse.csv', [...H, 'TSE_ID', 'TSE_SERIAL', 'TSE_SIG_ALGO', 'TSE_ZEITFORMAT', 'TSE_PD_ENCODING', 'TSE_PUBLIC_KEY', 'TSE_ZERTIFIKAT_I', 'TSE_ZERTIFIKAT_II'],
       [[...zk, 1, q(L.sw('tse.seriennummer', '')), q(L.sw('tse.signaturalgorithmus', '')), q(L.sw('tse.zeitformat', 'unixTime')), q('UTF-8'), q(L.sw('tse.publickey', '')), q((L.sw('tse.zertifikat', '') || '').slice(0, 1000)), q((L.sw('tse.zertifikat', '') || '').slice(1000, 2000))]]);
     add('vat.csv', [...H, 'UST_SCHLUESSEL', 'UST_SATZ', 'UST_BESCHR'], [[...zk, 1, dec(19), q('Regelsteuersatz')], [...zk, 2, dec(7), q('Ermäßigter Steuersatz')], [...zk, 5, dec(0), q('Nicht steuerbar / steuerfrei')]]);

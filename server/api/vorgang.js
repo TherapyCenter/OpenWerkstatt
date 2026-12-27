@@ -64,12 +64,24 @@ function calc(kopf, pos) {
 }
 
 // ---------- Load ----------
+// The stored amounts of a document are binding: a cent of difference from recalculating (older rounding) must not
+// change the tax breakdown of a document that was already issued.
+function wieGespeichert(kopf, tax) {
+  for (const [code, col] of [[61, 'GMWST1'], [62, 'GMWST2'], [64, 'GMWSTAT']]) {
+    const t = tax[code]; const m = kopf[col];
+    if (!t || m == null || t.mwst === m || Math.abs(t.mwst - m) > 0.011) continue;
+    if (Number(kopf.ANSICHTBRUTTO) === 1) t.netto = L.r2(t.brutto - (t.recargo || 0) - m);
+    else t.brutto = L.r2(t.netto + m + (t.recargo || 0));
+    t.mwst = m;
+  }
+  return tax;
+}
 function load(typ, id) {
   const v = vt(typ); const d = L.db();
   const kopf = d.prepare(`SELECT * FROM ${v.table} WHERE ${v.pk}=?`).get(id);
   if (!kopf) throw new L.HttpError(404, `${v.title} nicht gefunden`);
   const pos = d.prepare(`SELECT * FROM ${v.pos} WHERE ${v.pk}=? ORDER BY PRTSORT, ${v.posPk}`).all(id);
-  const res = { typ, kopf, pos, tax: calc({ ...kopf }, pos.map(p => ({ ...p }))) };
+  const res = { typ, kopf, pos, tax: wieGespeichert(kopf, calc({ ...kopf }, pos.map(p => ({ ...p })))) };
   if (v.table === 'RECHNUNGEN') {
     res.zahlungen = d.prepare('SELECT z.*, a.ART ZAHLART FROM ZAHLUNGSEINGAENGE z LEFT JOIN ZAHLUNGSART a ON a.ID=z.ZAHLUNGSARTID WHERE RECHNUNGID=? ORDER BY DATUM, ID').all(id);
     res.offen = L.r2(kopf.GBRUTTO - res.zahlungen.reduce((s, z) => s + z.BETRAG, 0));
@@ -251,11 +263,14 @@ function fibuRechnung(rid) {
   const rates = L.mwstRates();
   const pos = d.prepare("SELECT * FROM RECHNUNGEN_POS WHERE RECHNUNGID=? AND POSART NOT IN ('T','Z')").all(rid);
   const kArt = L.optNum('FIBU-Einnahme-Artikel', 8400), kAw = L.optNum('FIBU-Einnahme-Arbeitswert', 8401), kDp = L.optNum('FIBU-Einnahme-Durch.Posten', 8402);
+  const usLaborFree = L.land() === 'US' && L.sw('us.labor.taxable', '0') !== '1';
   const groups = {};
   for (const p of pos) {
     const dp = Number(p.DURCHLAUFER) === 1;
     const konto = dp ? kDp : p.POSART === 'F' ? (Number(p.DIFFSTEUER) === 1 ? L.optNum('FIBU-Erlöse-Fahrzeug-Diff', kArt) : L.optNum('FIBU-Erlöse-Fahrzeug', kArt)) : p.POSART === 'A' ? kArt : kAw;
-    const rate = dp ? 0 : (rates[p.MWST] ?? 0);
+    // same tax rules as calc(): margin scheme, reverse charge/export and non-taxable US labor carry no tax key
+    const frei = dp || Number(p.DIFFSTEUER) === 1 || !!k.STEUERART || (usLaborFree && p.POSART === 'L');
+    const rate = frei ? 0 : (rates[p.MWST] ?? 0);
     const key = konto + '|' + rate;
     groups[key] = (groups[key] || 0) + (Number(p.SUMMEBRUTTO) || 0);
   }
@@ -339,7 +354,7 @@ function addPayment(p, user) {
         .run(betrag >= 0 ? 1 : 2, `${r.KUNNUMMER || ''} ${name}`.trim(), `${art.ART} zur Rechnung-Nr.: ${r.RECHNUNGNUMMER}`, datum, betrag < 0 ? -betrag : 0, betrag >= 0 ? betrag : 0, String(r.RECHNUNGNUMMER), r.RECHNUNGID, L.now(), zid).lastInsertRowid);
     }
     if (art.ID !== 6) { // do not book credit notes that were offset
-      const soll = Number(art.KASSENBUCH) === 1 ? L.optNum('FIBU-Kasse', 1000) : art.ART === 'Krypto (BTCPay)' ? require('../btcpay').cfg().konto : bankKonto(p.BANKNAME);
+      const soll = Number(art.KASSENBUCH) === 1 ? L.optNum('FIBU-Kasse', 1000) : art.ART === 'Krypto (BTCPay)' ? require('../btcpay').cfg().konto : art.ID === 5 ? L.optNum('FIBU-Gewährte-Skonti', 8736) : bankKonto(p.BANKNAME);
       d.prepare('INSERT INTO FIBU (BELEGDATUM, SOLL, HABEN, BUCHUNGSTEXT, BELEGNUMMER, RECHID, ZAHLID, BETRAG, ERSTELLUNGSDATUM, EXPORTIERT, KASSENID) VALUES (?,?,?,?,?,?,?,?,?,0,?)')
         .run(datum, soll, debitor(r), `Zahlung zu Rechnung ${r.RECHNUNGNUMMER}`, String(r.RECHNUNGNUMMER), r.RECHNUNGID, zid, betrag, L.today(), kid);
     }
@@ -386,6 +401,8 @@ function remove(typ, id, user) {
   try {
     if (v.table === 'RECHNUNGEN') {
       lagerRevert(id);
+      require('./handel').nachStorno(id); // sold vehicles go back into stock, the purchase contract is open again
+      d.prepare('UPDATE SW_ANZAHLUNGEN SET RECHNUNGID=NULL WHERE RECHNUNGID=?').run(id);
       d.prepare('DELETE FROM FIBU WHERE RECHID=?').run(id);
       d.prepare('DELETE FROM OP WHERE RECHNUNGID=?').run(id);
       d.prepare('DELETE FROM MAHNUNG WHERE RECHNUNGID=?').run(id);

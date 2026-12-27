@@ -144,10 +144,14 @@ function deletePayment(zid) {
   const d = L.db();
   const z = d.prepare('SELECT * FROM SW_EINGANG_ZAHLUNG WHERE ID=?').get(zid);
   if (!z) throw new L.HttpError(404, 'Zahlung nicht gefunden');
-  if (z.KASSENID) d.prepare('DELETE FROM KASSENBUCH WHERE KASSENID=?').run(z.KASSENID);
-  d.prepare('DELETE FROM FIBU WHERE ZAHLID=? AND EINGANGID=?').run(-zid, z.EINGANGID);
-  d.prepare('DELETE FROM SW_EINGANG_ZAHLUNG WHERE ID=?').run(zid);
-  status(z.EINGANGID);
+  d.exec('BEGIN');
+  try {
+    if (z.KASSENID) d.prepare('DELETE FROM KASSENBUCH WHERE KASSENID=?').run(z.KASSENID);
+    d.prepare('DELETE FROM FIBU WHERE ZAHLID=? AND EINGANGID=?').run(-zid, z.EINGANGID);
+    d.prepare('DELETE FROM SW_EINGANG_ZAHLUNG WHERE ID=?').run(zid);
+    status(z.EINGANGID);
+    d.exec('COMMIT');
+  } catch (e) { d.exec('ROLLBACK'); throw e; }
   return { ok: true };
 }
 
@@ -182,7 +186,10 @@ function importErechnung(buf, filename, user) {
   const res = save({ kopf, pos }, user);
   // check the rounding difference to the amount due of the e-invoice
   const diff = L.r2(sgn * inv.brutto - res.kopf.BRUTTO);
-  if (Math.abs(diff) >= 0.01) { d.prepare('UPDATE SW_EINGANG SET BRUTTO=?, NETTO=?, MWST=? WHERE ID=?').run(sgn * inv.brutto, sgn * inv.netto, sgn * inv.steuer, res.kopf.ID); }
+  if (Math.abs(diff) >= 0.01) {
+    d.prepare('UPDATE SW_EINGANG SET BRUTTO=?, NETTO=?, MWST=? WHERE ID=?').run(sgn * inv.brutto, sgn * inv.netto, sgn * inv.steuer, res.kopf.ID);
+    fibu(res.kopf.ID, { ...res.kopf, BRUTTO: sgn * inv.brutto }); status(res.kopf.ID); // the booking follows the corrected amount
+  }
   // store the original file as a document
   const name = path.basename(filename || `E-Rechnung_${inv.nr}.${isPdf ? 'pdf' : 'xml'}`).replace(/[<>:"/\\|?*]/g, '_');
   const rel = path.join('dokumente', 'eingang', String(res.kopf.ID), name);
@@ -222,6 +229,7 @@ function inventur(id) {
   return { liste: l, pos, wert: L.r2(pos.reduce((s, p) => s + (p.ISTLAGER ?? p.SOLL ?? 0) * (p.ISTEK || 0), 0)) };
 }
 function inventurSpeichern(id, rows) {
+  if (Number(inventur(id).liste.GEDRUCKT) === 2) throw new L.HttpError(409, 'Diese Inventur wurde bereits gebucht.');
   const st = L.db().prepare('UPDATE INVENTURLISTEN_POS SET ISTLAGER=?, ISTEK=? WHERE LISTPOSID=? AND LISTID=?');
   for (const r of rows) st.run(r.ISTLAGER === '' || r.ISTLAGER == null ? null : num(r.ISTLAGER), num(r.ISTEK), r.LISTPOSID, id);
   return inventur(id);

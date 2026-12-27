@@ -22,6 +22,7 @@ const PORT = Number(process.env.PORT || process.env.OPENWERKSTATT_PORT || 3700);
 const HOST = process.env.HOST || process.env.OPENWERKSTATT_HOST || '127.0.0.1';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const DOCS = path.join(__dirname, '..', 'docs');   // handbooks (Help → Handbook)
+const KBA = require('./kba');
 const MAX_BODY = 1024 * 1024 * 1024;
 
 // ---------- Sessions / permissions ----------
@@ -158,19 +159,23 @@ route('POST', '/api/artikel/:id/bewegung', async (ctx) => {
   return { ok: true };
 });
 route('GET', '/api/kba', (ctx) => G.kba(ctx.q.hsn, ctx.q.tsn));
+route('GET', '/api/kba/stand', () => KBA.stand());
+route('POST', '/api/kba/einlesen', async (ctx) => { ctx.need('Fahrzeuge', 'bearbeiten'); return KBA.einlesen(await readBody(ctx.req), ctx.user); });
 route('GET', '/api/plz/:plz', (ctx) => G.plz(ctx.p.plz));
 route('GET', '/api/suche', (ctx) => {
   const s = '%' + String(ctx.q.q || '').toLowerCase() + '%';
   const d = L.db();
   return {
-    kunden: d.prepare("SELECT KUNID id, NUMMER nr, TRIM(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')) name, ORT ort FROM KUNDEN WHERE ulower(NAME||' '||COALESCE(VORNAME,'')||' '||COALESCE(NUMMER,'')||' '||COALESCE(TELEFON,'')||' '||COALESCE(MOBIL,'')) LIKE ? LIMIT 8").all(s),
-    fahrzeuge: d.prepare("SELECT FAHR_ID id, KENNZEICHEN kz, MARKE||' '||COALESCE(MODELL,'') name FROM FAHRZEUGE WHERE ulower(COALESCE(KENNZEICHEN,'')||' '||COALESCE(FZIDENTNR,'')) LIKE ? LIMIT 8").all(s),
+    kunden: d.prepare("SELECT KUNID id, NUMMER nr, TRIM(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')) name, ORT ort FROM KUNDEN WHERE ulower(COALESCE(NAME,'')||' '||COALESCE(VORNAME,'')||' '||COALESCE(NUMMER,'')||' '||COALESCE(TELEFON,'')||' '||COALESCE(MOBIL,'')) LIKE ? LIMIT 8").all(s),
+    fahrzeuge: d.prepare("SELECT FAHR_ID id, KENNZEICHEN kz, TRIM(COALESCE(MARKE,'')||' '||COALESCE(MODELL,'')) name FROM FAHRZEUGE WHERE ulower(COALESCE(KENNZEICHEN,'')||' '||COALESCE(FZIDENTNR,'')) LIKE ? LIMIT 8").all(s),
     rechnungen: d.prepare("SELECT RECHNUNGID id, TYP typ, RECHNUNGNUMMER nr, DATUM datum, KUNNAME name, GBRUTTO brutto FROM RECHNUNGEN WHERE CAST(RECHNUNGNUMMER AS TEXT) LIKE ? ORDER BY RECHNUNGID DESC LIMIT 8").all(String(ctx.q.q || '').trim() + '%'),
   };
 });
 
 // documents (Vorgänge)
-const vRight = typ => E[require('../public/js/entities.js').V[typ].ent].right;
+const vRight = typ => { const v = require('../public/js/entities.js').V[typ]; if (!v) throw new L.HttpError(404, 'Unbekannter Vorgangstyp: ' + typ); return E[v.ent].right; };
+// must stay before /api/vorgang/:typ
+route('POST', '/api/vorgang/berechnen', async (ctx) => { const b = await json(ctx.req); const kopf = { ...b.kopf }; const pos = (b.pos || []).map(p => ({ ...p })); const tax = VG.calc(kopf, pos); return { kopf, pos, tax }; });
 route('GET', '/api/vorgang/:typ/neu', (ctx) => { ctx.need(vRight(ctx.p.typ), 'erstellen'); return VG.template(ctx.p.typ, ctx.q); });
 route('GET', '/api/vorgang/:typ/:id', (ctx) => { ctx.need(vRight(ctx.p.typ), 'anzeigen'); return VG.load(ctx.p.typ, ctx.p.id); });
 route('POST', '/api/vorgang/:typ', async (ctx) => { const b = await json(ctx.req); ctx.need(vRight(ctx.p.typ), b.kopf && b.kopf[require('../public/js/entities.js').V[ctx.p.typ].pk] ? 'bearbeiten' : 'erstellen'); return VG.save(ctx.p.typ, b, ctx.user); });
@@ -181,7 +186,6 @@ route('POST', '/api/vorgang/rechnung/:id/storno', (ctx) => { ctx.need('Rechnungs
 route('POST', '/api/vorgang/:typ/flag', async (ctx) => { const b = await json(ctx.req); return VG.setFlag(ctx.p.typ, b.ids, b.flag, b.value); });
 route('GET', '/api/kunde/:id/vorgangdaten', (ctx) => VG.kundeFelder(ctx.p.id));
 route('GET', '/api/fahrzeug/:id/vorgangdaten', (ctx) => VG.fahrzeugFelder(ctx.p.id));
-route('POST', '/api/vorgang/berechnen', async (ctx) => { const b = await json(ctx.req); const kopf = { ...b.kopf }; const pos = (b.pos || []).map(p => ({ ...p })); const tax = VG.calc(kopf, pos); return { kopf, pos, tax }; });
 route('GET', '/api/stapel/rechnungen', (ctx) => {
   const d = L.db(); const w = ['TYP IN (1,2)']; const p = [];
   if (ctx.q.von) { w.push('DATUM>=?'); p.push(ctx.q.von); }
@@ -354,19 +358,21 @@ const server = http.createServer((req, res) => {
   const mm = /(?:^|;\s*)sw_mandant=(\d+)/.exec(req.headers.cookie || '');
   dbm.runAs(mm ? Number(mm[1]) : 1, () => handle(req, res));
 });
+const param = s => { try { return decodeURIComponent(s); } catch { throw new L.HttpError(400, 'Ungültige Adresse'); } };
 async function handle(req, res) {
-  const url = new URL(req.url, 'http://x');
-  const pathname = decodeURIComponent(url.pathname);
   try {
+    let url, pathname;
+    // a malformed address (e.g. "/%") is an error of the caller and must never stop the server
+    try { url = new URL(req.url, 'http://x'); pathname = decodeURIComponent(url.pathname); } catch { throw new L.HttpError(400, 'Ungültige Adresse'); }
     if (pathname.startsWith('/api/')) {
       const user = getUser(req);
       for (const r of routes) {
         if (r.method !== req.method) continue;
-        const m = r.re.exec(pathname);
+        const m = r.re.exec(url.pathname); // still encoded: every parameter is decoded exactly once
         if (!m) continue;
         if (!r.opts.public && loginRequired() && !user) throw new L.HttpError(401, 'Bitte anmelden.');
         const ctx = {
-          req, res, user, q: Object.fromEntries(url.searchParams), p: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])),
+          req, res, user, q: Object.fromEntries(url.searchParams), p: Object.fromEntries(r.keys.map((k, i) => [k, param(m[i + 1])])),
           need: (right, op) => { if (!can(user, right, op)) throw new L.HttpError(403, `Keine Berechtigung (${right}: ${op}).`); },
         };
         const out = await r.handler(ctx);

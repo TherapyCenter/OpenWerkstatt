@@ -1,5 +1,5 @@
 'use strict';
-/* global ENT, I18N */
+/* global ENT, I18N, iconText */
 // ---------- Language ----------
 // Chosen per workstation (OpenWerkstatt menu or settings), German by default; ?lang=en in the address also sets it
 I18N.lang = (() => {
@@ -30,7 +30,12 @@ function h(tag, attrs, ...children) {
   const tr = tag !== 'textarea';   // the content of a text area is user data, never translate it
   for (const c of children.flat(Infinity)) {
     if (c == null || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(typeof c === 'string' && tr ? T(c) : String(c)));
+    if (c instanceof Node) { el.append(c); continue; }
+    const s = typeof c === 'string' && tr ? T(c) : String(c);
+    // symbols on buttons are drawn as line icons (see icons.js)
+    const sym = tag === 'button' || (attrs && attrs.class === 'ico') ? iconText(s) : null;
+    if (sym && attrs && attrs.class === 'ico') sym[0].classList.remove('solo');
+    if (sym) el.append(...sym); else el.append(document.createTextNode(s));
   }
   return el;
 }
@@ -81,13 +86,20 @@ function parseDate(s) {
   if (!m) return null;
   let y = Number(m[3]); if (y < 100) y += y < 70 ? 2000 : 1900;
   const mo = Number(m[2]), d = Number(m[1]);
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(y, mo, 0).getDate()) return null;
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-function addMonths(iso, n) { const d = new Date((iso || today()) + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); }
+// 31 January + 1 month is the last day of February, not the beginning of March
+function addMonths(iso, n) {
+  const d = new Date((iso || today()) + 'T12:00:00'); const day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d.toISOString().slice(0, 10);
+}
 function addDays(iso, n) { const d = new Date((iso || today()) + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
-const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
+// commercial rounding to cents, symmetric for negative amounts – identical to r2 in server/lib.js
+const r2 = x => { const n = Number(x) || 0; return (Math.sign(n) * Math.round(Math.abs(n) * 100 * (1 + Number.EPSILON)) / 100) || 0; };
 function kname(r, p = '') { return [r[p + 'NAME'], r[p + 'VORNAME']].filter(Boolean).join(', '); }
 
 // ---------- API ----------
@@ -152,19 +164,24 @@ const Win = {
     if (buttons) w.setButtons(buttons);
     if (back) host.append(back);
     host.append(el);
-    const rect = el.getBoundingClientRect();
     const off = Win.stack.length * 18;
-    el.style.left = Math.max(5, (window.innerWidth - rect.width) / 2 + off) + 'px';
-    el.style.top = Math.max(5, Math.min((window.innerHeight - rect.height) / 2.4 + off, window.innerHeight - rect.height - 5)) + 'px';
-    if (maximized || window.innerWidth < 700) el.classList.add('max');
+    let moved = false;
+    const place = () => {
+      const rect = el.getBoundingClientRect();
+      el.style.left = Math.max(5, Math.min((window.innerWidth - rect.width) / 2 + off, window.innerWidth - rect.width - 5)) + 'px';
+      el.style.top = Math.max(5, Math.min((window.innerHeight - rect.height) / 2.4 + off, window.innerHeight - rect.height - 5)) + 'px';
+    };
+    place();
+    if (maximized || window.matchMedia('(max-width: 760px)').matches) el.classList.add('max');
     // drag by the title bar
     const tb = $('.win-title', el);
-    tb.addEventListener('mousedown', ev => {
-      if (ev.target.closest('button') || el.classList.contains('max')) return;
+    tb.addEventListener('pointerdown', ev => {
+      if (ev.button || ev.target.closest('button') || el.classList.contains('max')) return;
+      moved = true;
       const sx = ev.clientX - el.offsetLeft, sy = ev.clientY - el.offsetTop;
       const mv = e => { el.style.left = Math.max(-el.offsetWidth + 80, Math.min(e.clientX - sx, window.innerWidth - 80)) + 'px'; el.style.top = Math.max(0, Math.min(e.clientY - sy, window.innerHeight - 30)) + 'px'; };
-      const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
-      document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+      const up = () => { for (const [t, f] of [['pointermove', mv], ['pointerup', up], ['pointercancel', up]]) document.removeEventListener(t, f); };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     });
     tb.addEventListener('dblclick', () => maximizable && el.classList.toggle('max'));
     w.close = async (result) => {
@@ -181,6 +198,7 @@ const Win = {
         if (b instanceof Node) { foot.append(b); continue; }
         foot.append(h('button', { class: 'btn ' + (b.cls || ''), onclick: b.onClick, disabled: b.disabled, title: b.title }, b.icon ? h('span', { class: 'ico' }, b.icon) : null, b.label));
       }
+      if (el.isConnected && !moved) place();   // the button row changes the height
     };
     Win.stack.push(w);
     setTimeout(() => { const f = $('input:not([readonly]):not([type=hidden]), select, textarea', body); if (f && !w.noAutofocus) f.focus(); }, 30);
@@ -220,8 +238,8 @@ function contextMenu(x, y, items) {
   $$('.ctx.float').forEach(e => e.remove());
   const build = list => h('div', { class: 'ctx popup' }, list.map(it => {
     if (it === '-') return h('hr');
-    if (it.items) return h('div', { class: 'sub' }, h('button', {}, it.icon ? h('span', null, it.icon) : null, it.label, h('span', { style: { marginLeft: 'auto' } }, '▸')), build(it.items));
-    return h('button', { disabled: it.disabled, onclick: () => { menu.remove(); it.onClick(); } }, h('span', { style: { width: '18px', display: 'inline-block' } }, it.icon || ''), it.label);
+    if (it.items) return h('div', { class: 'sub' }, h('button', {}, h('span', { class: 'ico' }, it.icon || ''), it.label, h('span', { style: { marginLeft: 'auto' } }, '▸')), build(it.items));
+    return h('button', { disabled: it.disabled, onclick: () => { menu.remove(); it.onClick(); } }, h('span', { class: 'ico' }, it.icon || ''), it.label);
   }));
   const menu = build(items);
   menu.classList.add('float');

@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 const dbm = require('./db');
 const L = require('./lib');
+const { toCp1252 } = require('./datev');
 const { writeZip, readZip, isZip } = require('./import/zip');
 
 const MAGIC = Buffer.from('SWBENC01');
@@ -60,7 +61,7 @@ function createBackup({ password, ohneDateien } = {}) {
   if (!ohneDateien) for (const f of walk(dbm.FILES_DIR, dbm.FILES_DIR, [])) files.push({ name: 'dateien/' + f.rel, data: fs.readFileSync(f.abs) });
   let out = writeZip(files);
   if (password) out = encrypt(out, password);
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '_');
+  const stamp = L.now().slice(0, 16).replace(/[-:]/g, '').replace(' ', '_'); // local time, autoBackup() looks for the local date
   return { buffer: out, filename: `OpenWerkstatt-Sicherung_${stamp}.openwerkstatt` };
 }
 
@@ -158,12 +159,12 @@ function gobdExport(von, bis) {
     const cols = dbm.columnsOf(d, tb.t);
     const esc = v => v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : '"' + String(v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
     const csv = rows.map(r => cols.map(c => esc(r[c])).join(';')).join('\r\n');
-    files.push({ name: `${tb.t}.csv`, data: Buffer.from(csv, 'latin1') });
+    files.push({ name: `${tb.t}.csv`, data: toCp1252(csv) });
     xmlT.push(`  <Table><URL>${tb.t}.csv</URL><Name>${tb.l}</Name><DecimalSymbol>,</DecimalSymbol><DigitGroupingSymbol>.</DigitGroupingSymbol><VariableLength><ColumnDelimiter>;</ColumnDelimiter><TextEncapsulator>"</TextEncapsulator>\n${cols.map(c => `    <VariableColumn><Name>${c}</Name><AlphaNumeric/></VariableColumn>`).join('\n')}\n  </VariableLength></Table>`);
   }
   const f = L.firma();
-  const xml = `<?xml version="1.0" encoding="ISO-8859-1"?>\n<!DOCTYPE DataSet SYSTEM "gdpdu-01-08-2002.dtd">\n<DataSet><Version>1.0</Version><DataSupplier><Name>${(f.FIRMENNAME || '').replace(/&/g, '&amp;')}</Name><Location>${(f.ORT || '').replace(/&/g, '&amp;')}</Location><Comment>OpenWerkstatt GoBD-Export ${von} bis ${bis}</Comment></DataSupplier>\n<Media><Name>Datenexport</Name>\n${xmlT.join('\n')}\n</Media></DataSet>\n`;
-  files.push({ name: 'index.xml', data: Buffer.from(xml, 'latin1') });
+  const xml = `<?xml version="1.0" encoding="Windows-1252"?>\n<!DOCTYPE DataSet SYSTEM "gdpdu-01-08-2002.dtd">\n<DataSet><Version>1.0</Version><DataSupplier><Name>${(f.FIRMENNAME || '').replace(/&/g, '&amp;')}</Name><Location>${(f.ORT || '').replace(/&/g, '&amp;')}</Location><Comment>OpenWerkstatt GoBD-Export ${von} bis ${bis}</Comment></DataSupplier>\n<Media><Name>Datenexport</Name>\n${xmlT.join('\n')}\n</Media></DataSet>\n`;
+  files.push({ name: 'index.xml', data: toCp1252(xml) });
   return { buffer: writeZip(files), filename: `GoBD-Export_${von}_${bis}.zip` };
 }
 

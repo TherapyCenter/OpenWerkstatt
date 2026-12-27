@@ -161,7 +161,7 @@ function dashboard() {
     umsatzJahr: one("SELECT ROUND(COALESCE(SUM(GNETTO),0),2) n, COUNT(*) c FROM RECHNUNGEN WHERE strftime('%Y',DATUM)=?", heute.slice(0, 4)),
     offen: { summe: op.sum, anzahl: op.rows.length, ueberfaellig: op.ueberfaellig },
     kasse: kassenbuch({ von: heute, bis: heute }).endbestand,
-    huFaellig: one("SELECT COUNT(*) n FROM FAHRZEUGE WHERE HU BETWEEN ? AND ?", monat + '-01', L.addDays(monat + '-01', 31)).n,
+    huFaellig: one("SELECT COUNT(*) n FROM FAHRZEUGE WHERE HU BETWEEN ? AND ?", monat + '-01', monat + '-31').n,
     reifenEingelagert: one('SELECT COUNT(*) n FROM REIFENEINLAGERUNG WHERE COALESCE(STATUS,0)=0').n,
     termineHeute: d.prepare("SELECT * FROM SW_TERMINE WHERE substr(BEGINN,1,10)=? ORDER BY BEGINN").all(heute),
     aufgaben: d.prepare("SELECT * FROM SW_AUFGABEN WHERE COALESCE(ERLEDIGT,0)=0 ORDER BY COALESCE(FAELLIG,'9999'), PRIORITAET DESC LIMIT 8").all(),

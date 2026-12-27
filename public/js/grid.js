@@ -115,8 +115,10 @@ class Overview {
   async more() {
     if (this.loading || this.rows.length >= this.total) return;
     this.loading = true;
+    const req = this.req;
     try {
       const res = await api(`/api/list/${this.name}?${this.params(this.rows.length)}`);
+      if (req !== this.req) return; // the list was loaded again in the meantime
       this.rows.push(...res.rows); this.appendRows(res.rows);
     } catch (e) { showError(e); } finally { this.loading = false; }
   }
@@ -211,6 +213,7 @@ class Overview {
     else if (ev.key === 'Delete' && this.opts.onDelete) { this.opts.onDelete(this); return; }
     else return;
     ev.preventDefault();
+    if (!this.rows[i]) return;
     this.select(this.rows[i], {});
     const tr = this.tbody.children[i]; if (tr) tr.scrollIntoView({ block: 'nearest' });
   }

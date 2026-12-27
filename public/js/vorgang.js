@@ -958,7 +958,12 @@ class VorgangWindow {
     this.w.el.append(this.w.foot);
   }
   async withSaved(fn) { if (this.dirty || !this.id) { const ok = await this.save(false); if (!ok) return; } return fn(); }
-  async save(close) {
+  // a second click while the first one is still being saved must not create a second document
+  save(close) {
+    if (!this.saving) this.saving = this.speichern(close).finally(() => { this.saving = null; });
+    return this.saving;
+  }
+  async speichern(close) {
     // take over the field that is still being edited
     if (document.activeElement && this.w.el.contains(document.activeElement)) document.activeElement.dispatchEvent(new Event('change'));
     const k = { ...this.k }; delete k._preisgruppe; delete k._kunde;

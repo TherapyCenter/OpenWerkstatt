@@ -451,10 +451,10 @@ Views.stempeluhr = async (main) => {
     catch (e) { meldung.className = 'note err'; meldung.textContent = T(e.message); }
     setTimeout(() => { meldung.className = 'note info'; meldung.textContent = T('Bitte Aktion wählen und Personalnummer eingeben.'); }, 8000);
   };
-  const big = (l, a, color, mitAuftrag) => h('button', { class: 'btn', style: { height: '86px', fontSize: '20px', fontWeight: 700, background: color, color: '#fff', borderColor: 'transparent' }, onclick: () => aktion(a, l, mitAuftrag) }, l);
-  main.append(titel('Stempeluhr'), h('div', { class: 'view-scroll' }, h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(300px, 420px)', gap: '12px' } },
+  const big = (l, a, color, mitAuftrag) => { const b = h('button', { class: 'btn gross hoch', onclick: () => aktion(a, l, mitAuftrag) }, l); b.style.setProperty('--f', color); return b; };
+  main.append(titel('Stempeluhr'), h('div', { class: 'view-scroll' }, h('div', { class: 'stempel' },
     h('div', { class: 'panel' }, h('div', { class: 'pb' }, uhr, datum,
-      h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' } }, big('KOMMEN', 'kommen', '#2e8b3e'), big('GEHEN', 'gehen', '#c0392b'), big('PAUSE', 'pause', '#c77d00'), big('ENDE PAUSE', 'pauseende', '#8a6d00'), big('AUFTRAG', 'auftrag', '#1e66c8', true), big('ENDE AUFTRAG', 'auftragende', '#174c94')),
+      h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' } }, big('KOMMEN', 'kommen', '#1f7a3a'), big('GEHEN', 'gehen', '#b3261e'), big('PAUSE', 'pause', '#a35f00'), big('ENDE PAUSE', 'pauseende', '#7a6100'), big('AUFTRAG', 'auftrag', '#1b5fc4', true), big('ENDE AUFTRAG', 'auftragende', '#174584')),
       h('div', { style: { marginTop: '12px' } }, meldung))),
     h('div', { class: 'panel' }, h('h3', null, 'Anwesenheit heute', h('button', { class: 'btn sm', onclick: loadListe }, '↻')), h('div', { class: 'pb' }, liste)))));
   loadListe();

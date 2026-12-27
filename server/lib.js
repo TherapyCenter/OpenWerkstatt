@@ -14,7 +14,8 @@ function addDays(iso, n) {
   const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n || 0));
   return d.toISOString().slice(0, 10);
 }
-const r2 = x => Math.round((Number(x) || 0) * 100 + Number.EPSILON * Math.sign(x || 0)) / 100;
+// commercial rounding to cents, symmetric for negative amounts (a cancellation is exactly the invoice with the opposite sign)
+const r2 = x => { const n = Number(x) || 0; return (Math.sign(n) * Math.round(Math.abs(n) * 100 * (1 + Number.EPSILON)) / 100) || 0; };
 
 // ---- OPTIONSWERTE (KFZ-Faktura settings, TYP 500) ----
 function opt(name, def = null) {
